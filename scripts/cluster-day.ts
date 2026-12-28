@@ -99,7 +99,8 @@ async function main() {
   const days = missingOnly
     ? unclusteredDays(
         await daysWithArticles(range ?? undefined),
-        await daysWithClusters(range ?? undefined)
+        await daysWithClusters(range ?? undefined),
+        new Date()
       )
     : range
       ? eachBucket(range.from, range.to)

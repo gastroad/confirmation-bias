@@ -34,11 +34,18 @@ describe("catchUpRange", () => {
   });
 });
 
+const NOW = new Date("2026-12-28T03:00:00Z"); // 2026-12-28 12:00 KST
+
 describe("unclusteredDays", () => {
+  it("오늘(KST)은 고르지 않는다 — 반쯤 찬 하루가 굳으면 다시 돌지 않는다", () => {
+    const articles = days("2026-12-27", "2026-12-28");
+    expect(unclusteredDays(articles, [], NOW).map(formatBucketDate)).toEqual(["2026-12-27"]);
+  });
+
   it("클러스터가 있는 날짜는 다시 돌리지 않는다 — 재생성하면 색인 URL이 404가 된다", () => {
     const articles = days("2026-12-01", "2026-12-02", "2026-12-03");
     const clustered = days("2026-12-02");
-    expect(unclusteredDays(articles, clustered).map(formatBucketDate)).toEqual([
+    expect(unclusteredDays(articles, clustered, NOW).map(formatBucketDate)).toEqual([
       "2026-12-01",
       "2026-12-03",
     ]);
@@ -46,7 +53,7 @@ describe("unclusteredDays", () => {
 
   it("기사가 없는 날짜는 고르지 않고, 중복은 한 번만, 오래된 날짜부터", () => {
     const articles = days("2026-12-05", "2026-12-03", "2026-12-05");
-    expect(unclusteredDays(articles, []).map(formatBucketDate)).toEqual([
+    expect(unclusteredDays(articles, [], NOW).map(formatBucketDate)).toEqual([
       "2026-12-03",
       "2026-12-05",
     ]);

@@ -27,15 +27,19 @@ export function catchUpRange(now: Date, days: number = CATCH_UP_DAYS): { from: D
 }
 
 /**
- * 기사는 있는데 클러스터가 없는 날짜. **이미 클러스터가 있는 날짜는 다시 돌리지 않는다** —
+ * 기사는 있는데 클러스터가 없는 **닫힌** 날짜(`now` 기준 KST 오늘은 뺀다). **이미 클러스터가 있는 날짜는 다시 돌리지 않는다** —
  * `clusterDay`는 그 날짜의 클러스터를 새 id로 재생성하므로 색인된 URL이 404가 된다.
  * 클러스터가 0개인 날짜는 잃을 URL이 없어 언제 돌려도 안전하다.
  */
-export function unclusteredDays(articleDays: Date[], clusteredDays: Date[]): Date[] {
+export function unclusteredDays(articleDays: Date[], clusteredDays: Date[], now: Date): Date[] {
+  // 오늘을 넣으면 반쯤 찬 하루가 굳고, 그 뒤엔 "클러스터 있음"이라 다시 돌지 않는다.
+  // `--all --missing-only`가 2026-12-28 복구 중에 오늘까지 골랐다.
+  const today = toBucketDate(now).getTime();
   const done = new Set(clusteredDays.map(formatBucketDate));
   const seen = new Set<string>();
   return articleDays
     .filter((d) => {
+      if (d.getTime() >= today) return false;
       const key = formatBucketDate(d);
       if (done.has(key) || seen.has(key)) return false;
       seen.add(key);
