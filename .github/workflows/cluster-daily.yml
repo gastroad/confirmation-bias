@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: "클러스터링할 KST 날짜 (YYYY-MM-DD). 비우면 어제."
+        description: "클러스터링할 KST 날짜 (YYYY-MM-DD). 비우면 최근 14일 중 클러스터가 없는 날짜."
         required: false
         type: string
 
@@ -35,6 +35,9 @@ jobs:
       - name: Generate Prisma client
         run: npm run db:generate
 
+      # 기본 실행은 날짜를 넘기지 않는다 — "어제"가 아니라 최근 14일 중 클러스터가 빠진 날짜를
+      # 전부 돈다. cron 지연이 KST 자정을 넘기거나 며칠 실패해도 다음 실행이 메운다.
+      # → server/clustering/catch-up.ts
       # 입력을 env로 받아 셸에 넘긴다. 템플릿을 run에 직접 펼치면 스크립트 인젝션 경로가 된다.
       - name: Cluster
         env:
@@ -48,9 +51,9 @@ jobs:
             npm run cluster:day
           fi
 
-      # 보존 기간(server/clustering/retention.ts)이 지난 임베딩을 비운다. 평소엔 하루치(~500행)다.
-      # --max-rows: 첫 대량 회수(수만 행)는 cron이 하지 않는다 — 사람이 dry-run을 보고 로컬에서
-      # 한 번 돌린다. 그 전까지 이 스텝은 쓰지 않고 실패해 Actions에 드러난다.
+      # 보존 기간(server/clustering/retention.ts)이 지난 임베딩을 비운다. 평소엔 하루치(~600행)다.
+      # --max-rows는 한 번에 비우는 상한이다. 밀린 양이 많으면 오래된 날짜부터 그만큼만 비우고
+      # 다음 날 이어간다(예전엔 넘으면 실패해 클러스터링이 성공해도 매일 빨간불이었다).
       # → docs/agent/infrastructure.md의 "임베딩 보존 기간"
       - name: Prune old embeddings
         env:

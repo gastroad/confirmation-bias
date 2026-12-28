@@ -36,3 +36,23 @@ jobs:
         run: npm run collect
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+  # public 레포는 60일간 커밋이 없으면 scheduled workflow가 꺼진다(disabled_inactivity).
+  # 2026-12-22~23에 둘 다 꺼져 수집·클러스터링이 통째로 멈췄다 — 서비스는 데이터로 돌지만 레포는
+  # 조용할 수 있다. enable API는 이미 켜진 워크플로에도 성공하고 비활동 타이머를 되돌린다.
+  # 수집이 실패해도 돌도록 별도 job으로 둔다(DB 장애 중에도 꺼지면 복구 후에도 안 돈다).
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable scheduled workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for wf in collect.yml cluster-daily.yml; do
+            gh api -X PUT "repos/$REPO/actions/workflows/$wf/enable"
+          done

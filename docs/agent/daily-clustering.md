@@ -91,7 +91,8 @@ $0.002 수준). → [infrastructure.md](./infrastructure.md)의 "임베딩 보�
 몇 번 돌려도 결과가 같다. 늦게 도착한 기사가 있으면 그 날짜만 다시 돌리면 된다.
 
 ```bash
-npm run cluster:day                                    # 어제(KST) — cron 기본
+npm run cluster:day                                    # 최근 14일 중 클러스터 없는 날짜 — cron 기본
+npm run cluster:day -- --all --missing-only            # 전 기간에서 빠진 날짜만
 npm run cluster:day -- --date=2026-08-23
 npm run cluster:day -- --from=2026-06-01 --to=2026-08-23
 npm run cluster:day -- --all                           # 기사가 존재하는 모든 날짜

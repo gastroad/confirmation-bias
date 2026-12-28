@@ -47,13 +47,14 @@ RSS 피드
 | `server/clustering/vector.ts`         | 임베딩 Float32 bytes 인코딩·정규화·centroid                                          |
 | `server/clustering/bucket.ts`         | KST 날짜 버킷 변환 (`toBucketDate` 등)                                               |
 | `server/clustering/retention.ts`      | 임베딩 보존 기간(14일)·cutoff. 근거 수치를 상수 옆에 둔다                            |
+| `server/clustering/catch-up.ts`       | cron이 메울 날짜 — 최근 14일 중 클러스터 0개인 날만(재생성 금지)                     |
 | `server/clustering/hac.ts`            | 응집 클러스터링 (average linkage, 순수 함수)                                         |
 | `server/clustering/daily.ts`          | 일별 배치 오케스트레이션 (`clusterDay`, threshold 0.62)                              |
 | `server/clustering/representative.ts` | 대표 제목 선정(centroid 최근접, **사진 캡션 제외**). 순수 함수                       |
 | `server/clustering/summary.ts`        | 클러스터 요약 문장 생성 (보도 편중·침묵한 진영·보도 시차). **LLM 미사용, 순수 함수** |
 | `scripts/feed_specs.json`             | 수집 대상 피드 목록. `OUTLETS`와 따로 관리한다 → [rss-feeds.md](./rss-feeds.md)      |
 | `scripts/collect.ts`                  | RSS 수집 → Article 직접 적재. `pubDate`/`dc:date` → [rss-feeds.md](./rss-feeds.md)   |
-| `scripts/cluster-day.ts`              | 하루치 클러스터링 실행 (`--date`/`--from..--to`/`--all`/`--dry-run`)                 |
+| `scripts/cluster-day.ts`              | 하루치 클러스터링 실행 (`--date`/`--from..--to`/`--all`/`--missing-only` 등)         |
 | `scripts/backfill-titles.ts`          | 캡션 대표 제목만 다시 골라 UPDATE. **클러스터를 재생성하지 않는다**                  |
 | `scripts/backfill-photo-only.ts`      | `Cluster.photoOnly`(기사 전부가 사진 캡션)만 UPDATE. 참이면 색인 제외 → 404          |
 | `scripts/backfill-summary.ts`         | 기존 클러스터에 `summary`만 UPDATE. **클러스터를 재생성하지 않는다**                 |

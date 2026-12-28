@@ -52,7 +52,8 @@ cluster-daily.yml   (하루치 배치 클러스터링)
 
 1. checkout + Node setup + `npm ci`
 2. `npm run db:generate`
-3. `npm run cluster:day` (입력 `date`가 있으면 `--date=`로 전달)
+3. `npm run cluster:day` — 최근 14일 중 클러스터가 없는 날짜 (입력 `date`가 있으면 `--date=`로 전달)
+4. `npm run prune:embeddings -- --apply --max-rows=5000`
 
 ### 필요한 GitHub Secrets
 
@@ -79,7 +80,11 @@ cluster-daily.yml   (하루치 배치 클러스터링)
 ## 알아둘 GitHub Actions 제약
 
 - **cron 지연**: 정시에 안 돌 수 있음 (부하 시 수 분~십수 분 지연). 배치라 영향 적음.
-- **자동 비활성화**: 레포에 60일간 활동 없으면 scheduled workflow가 꺼짐. 실서비스면 보통 무관.
+- **자동 비활성화**: 레포에 60일간 활동 없으면 scheduled workflow가 꺼짐. "실서비스면 무관"이라
+  적어 뒀는데 **아니었다** — 서비스는 데이터로 돌고 레포는 조용할 수 있다. 2026-12-22~23에 둘 다
+  꺼졌다. `collect.yml`의 `keepalive` job이 enable API로 타이머를 되돌린다.
+- **cron 지연이 KST 자정을 넘긴다**: 19시간 밀린 실행이 있었다. 그래서 cluster-daily는 "어제"가
+  아니라 최근 14일 중 클러스터가 없는 날짜를 돈다 → `server/clustering/catch-up.ts`
 - **무료 분**: **레포가 public(`gastroad/confirmation-bias`)이므로 무제한** → 배치 주기와 무관하게
   Actions 실행 비용·한도 제약 없음. 주기는 OpenAI 토큰 사용량만 보고 결정하면 됨.
 

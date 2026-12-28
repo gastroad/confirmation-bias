@@ -121,7 +121,7 @@ npm run db:seed      # 언론사 17개 시드 (목록에서 빠진 기사 0건�
 
 ```bash
 npm run collect      # RSS 수집 → Article 직접 적재
-npm run cluster:day  # 어제(KST) 하루치 클러스터링
+npm run cluster:day  # 최근 14일 중 클러스터가 없는 날짜(KST)를 클러스터링
 
 # 특정 날짜 / 기간 / 전체
 npm run cluster:day -- --date=2026-08-23

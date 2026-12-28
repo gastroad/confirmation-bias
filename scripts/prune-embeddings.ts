@@ -8,7 +8,7 @@ import { EMBEDDING_RETENTION_DAYS, embeddingCutoff } from "../server/clustering/
 //   npm run prune:embeddings                         # 기본이 DRY RUN. 대상 수와 회수 추정만 출력
 //   npm run prune:embeddings -- --apply              # 실제로 비운다
 //   npm run prune:embeddings -- --apply --max-rows=5000
-//                                                    # 대상이 5,000행을 넘으면 쓰지 않고 실패(cron용)
+//                                                    # 오래된 날짜부터 최대 5,000행만 비운다(cron용)
 //
 // 다른 백필과 달리 **쓰기가 기본값이 아니다.** 되돌리려면 재임베딩(OpenAI 호출)이 필요하다.
 //
@@ -89,14 +89,18 @@ async function main() {
     console.log("\n비울 임베딩이 없습니다.");
     return;
   }
-  if (maxRows !== null && candidates > maxRows) {
-    // cron이 첫 대량 회수를 대신하지 않게 한다. 사람이 dry-run을 보고 --apply로 한 번 돌린다.
-    console.error(
-      `\n❌ 대상 ${candidates.toLocaleString()}행이 --max-rows=${maxRows.toLocaleString()}를 넘습니다. 쓰지 않았습니다.\n` +
-        `   dry-run 출력을 확인한 뒤 로컬에서 \`npm run prune:embeddings -- --apply\`로 한 번 비우세요.`
+  // --max-rows는 **한 번에 비우는 양의 상한**이다. 넘으면 오래된 날짜부터 그만큼만 비우고 성공한다.
+  // 예전엔 넘으면 쓰지 않고 실패했는데, 한 번 밀리면 스스로 풀 수 없는 잠금이 됐다 — 2026-10-25
+  // quota 장애로 며칠치가 밀린 뒤 대상이 5,000행을 넘었고, 그 뒤 cluster-daily가 **클러스터링은
+  // 성공하고도** 매일 빨간불이었다(11-01~12-19). 백로그는 2만 행까지 불었다.
+  // 상한은 heap 재기록 스파이크(행당 ~0.8KB)를 하루 몇 MB로 묶는 역할만 한다. 하루 유입이
+  // ~600행이라 5,000이면 밀린 양을 1주일 안에 따라잡는다.
+  const target = maxRows === null ? candidates : Math.min(candidates, maxRows);
+  if (target < candidates) {
+    console.log(
+      `   상한 --max-rows=${maxRows!.toLocaleString()} — 오래된 날짜부터 ${target.toLocaleString()}행만 비운다` +
+        ` (남는 ${(candidates - target).toLocaleString()}행은 다음 실행이 이어받는다)`
     );
-    process.exitCode = 1;
-    return;
   }
   if (!apply) {
     console.log("\n⚠️  DRY RUN — 쓰지 않았습니다. 반영하려면 --apply를 붙입니다.");
@@ -104,24 +108,26 @@ async function main() {
   }
 
   let cleared = 0;
-  for (;;) {
+  while (cleared < target) {
     const n = await db.$executeRawUnsafe(
       `UPDATE "Article" SET embedding = NULL
        WHERE id IN (
          SELECT id FROM "Article"
          WHERE "bucketDate" < $1::date AND embedding IS NOT NULL
-         LIMIT ${BATCH}
+         ORDER BY "bucketDate"
+         LIMIT ${Math.min(BATCH, target - cleared)}
        )`,
       cutoff
     );
     if (n === 0) break;
     cleared += n;
-    process.stdout.write(`\r   ${cleared.toLocaleString()} / ${candidates.toLocaleString()}`);
+    process.stdout.write(`\r   ${cleared.toLocaleString()} / ${target.toLocaleString()}`);
   }
 
   console.log(
-    `\n\n✅ ${cleared.toLocaleString()}행의 임베딩을 비웠습니다. 디스크는 반납되지 않는다 — ` +
-      `새 임베딩이 그 공간을 재사용한다(autovacuum 이후).`
+    `\n\n✅ ${cleared.toLocaleString()}행의 임베딩을 비웠습니다` +
+      (candidates > cleared ? ` (남은 대상 ${(candidates - cleared).toLocaleString()}행)` : "") +
+      `. 디스크는 반납되지 않는다 — 새 임베딩이 그 공간을 재사용한다(autovacuum 이후).`
   );
 }
 
