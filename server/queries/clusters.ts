@@ -60,14 +60,18 @@ export async function findClusterSummaryPage({ cursor, limit, outletIds, bucketD
  */
 export interface IndexCriteria {
   minArticles: number;
-  minLeaningGroups: number;
+  /**
+   * 언론사 수 하한. 진영 수가 아니다(2026-12-28) — 같은 진영 2곳만 다룬 이슈도 비교 가능하다.
+   * 분류된 진영이 하나도 없는 클러스터(전부 미분류)는 SQL이 따로 뺀다.
+   */
+  minOutlets: number;
   /** leaning → 진영 그룹 이름. 어느 그룹에도 없는 leaning(`unknown`)은 세지 않는다. */
   groupByLeaning: Record<string, string>;
 }
 
-function criteriaParams({ minArticles, minLeaningGroups, groupByLeaning }: IndexCriteria) {
+function criteriaParams({ minArticles, minOutlets, groupByLeaning }: IndexCriteria) {
   const entries = Object.entries(groupByLeaning);
-  return [entries.map(([l]) => l), entries.map(([, g]) => g), minArticles, minLeaningGroups];
+  return [entries.map(([l]) => l), entries.map(([, g]) => g), minArticles, minOutlets];
 }
 
 interface ClusterRefRow {
@@ -106,7 +110,7 @@ const INDEXABLE_CLUSTERS_SQL = `WITH grp AS (SELECT * FROM unnest($1::text[], $2
        WHERE cl."articleCount" >= $3::int
          AND cl."photoOnly" = false
        GROUP BY cl.id, cl."updatedAt", cl."bucketDate"
-       HAVING count(DISTINCT grp.name) >= $4::int
+       HAVING count(DISTINCT grp.name) >= 1 AND count(DISTINCT o.id) >= $4::int
      )`;
 
 /**
@@ -149,7 +153,7 @@ export async function countIndexableClusters(
            SELECT 1 FROM "Article" f WHERE f."clusterId" = cl.id AND f."outletId" = ANY($7::text[])
          ))
        GROUP BY cl.id
-       HAVING count(DISTINCT grp.name) >= $4::int
+       HAVING count(DISTINCT grp.name) >= 1 AND count(DISTINCT o.id) >= $4::int
      )
      SELECT count(*)::int AS count FROM keep`,
     ...criteriaParams(criteria),

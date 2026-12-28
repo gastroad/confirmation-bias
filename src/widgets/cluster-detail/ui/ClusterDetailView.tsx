@@ -9,8 +9,13 @@ import {
 } from "@/entities/outlet";
 import type { Leaning, LeaningGroup } from "@/entities/outlet";
 import { LagStrip } from "./LagStrip";
-import { groupArticlesByLeaning, calcLagGeometry, findCappedOutlets } from "@/entities/cluster";
-import type { ClusterDetail } from "@/entities/cluster";
+import {
+  groupArticlesByLeaning,
+  calcLagGeometry,
+  findCappedOutlets,
+  soleLeaningGroup,
+} from "@/entities/cluster";
+import type { ClusterDetail, LeaningColumn } from "@/entities/cluster";
 import { formatDate } from "@/shared/lib/format";
 import { formatBucketDateNumeric } from "@/shared/lib/bucket-date";
 import * as styles from "./ClusterDetailView.css";
@@ -26,7 +31,27 @@ const GROUP_ACCENT: Record<LeaningGroup, Leaning> = {
   conservative: "right",
 };
 
-function Verdict({ cluster }: { cluster: ClusterDetail }) {
+function Verdict({ cluster, columns }: { cluster: ClusterDetail; columns: LeaningColumn[] }) {
+  // 한 진영만 다룬 이슈는 편중 수치가 사실을 말하지 못한다 — 중도만 다뤘으면 tilt가 0이라
+  // "균형"이 되는데, 실제로는 진보·보수가 둘 다 침묵했다. 침묵을 그대로 적는다.
+  // "다루지 않았다"가 아니라 "확인되지 않았다" — 요약 문장(server/clustering/summary.ts)과 같은 이유다.
+  const sole = soleLeaningGroup(cluster.leaningDistribution);
+  if (sole) {
+    const outlets = columns.find((c) => c.group === sole)?.outletCount ?? 0;
+    const silent = columns
+      .filter((c) => c.group !== sole)
+      .map((c) => LEANING_GROUP_LABELS[c.group])
+      .join("·");
+    return (
+      <p className={styles.verdict}>
+        <b>
+          {LEANING_GROUP_LABELS[sole]} 매체 {outlets}곳만
+        </b>{" "}
+        이 사건을 다뤘습니다. {silent} 성향 매체에서는 관련 보도가 확인되지 않았습니다.
+      </p>
+    );
+  }
+
   const tilt = calcTilt(cluster.leaningGroupRatios);
   const side = tiltSide(tilt);
 
@@ -86,7 +111,7 @@ export function ClusterDetailView({ cluster }: Props) {
 
       <section className={styles.section}>
         <LeaningBar distribution={cluster.leaningDistribution} showLabels large />
-        <Verdict cluster={cluster} />
+        <Verdict cluster={cluster} columns={byGroup} />
         <CapNote cluster={cluster} />
       </section>
 

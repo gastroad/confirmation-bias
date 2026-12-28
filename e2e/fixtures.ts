@@ -23,6 +23,7 @@ export interface ClusterSummary {
   outletCount: number;
   leaningDistribution: Record<string, number>;
   tilt: number;
+  photoOnly: boolean;
 }
 
 export interface ClusterStats {
@@ -35,7 +36,7 @@ export interface ClusterStats {
 
 /** 색인 기준 — entities/cluster/model.ts와 같은 값. 화면 동작이 이 경계에서 갈린다. */
 export const INDEX_MIN_ARTICLES = 3;
-export const INDEX_MIN_LEANING_GROUPS = 2;
+export const INDEX_MIN_OUTLETS = 2;
 
 const GROUPS: Record<string, string[]> = {
   progressive: ["left", "center_left"],
@@ -50,8 +51,10 @@ export function countLeaningGroups(dist: Record<string, number>): number {
 
 export function isIndexable(c: ClusterSummary): boolean {
   return (
+    !c.photoOnly &&
     c.articleCount >= INDEX_MIN_ARTICLES &&
-    countLeaningGroups(c.leaningDistribution) >= INDEX_MIN_LEANING_GROUPS
+    c.outletCount >= INDEX_MIN_OUTLETS &&
+    countLeaningGroups(c.leaningDistribution) >= 1
   );
 }
 

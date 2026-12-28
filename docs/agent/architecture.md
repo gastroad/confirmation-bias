@@ -186,8 +186,8 @@ transform-origin = midpoint             ← 진입 애니메이션이 자라는 
 - 하루 스펙트럼은 클러스터마다 상한을 적용한 뒤 더한다. `findClusterStats`가 SQL로 세고,
   상한 값은 `STATS_OUTLET_ARTICLE_CAP`으로 넘겨받는다(`server/`는 `src/`를 import할 수 없다).
 - 색인 기준(`INDEX_MIN_ARTICLES`)은 **수집 건수 그대로**다. 반영 건수로 바꿀지 검토했고
-  (2026-10-23) **바꾸지 않았다** — 진영 2개 이상이면 매체도 2곳 이상이라 두 기준의 통과 집합이
-  같다(실측 27,540개 중 차이 0). 단 이건 상한이 `INDEX_MIN_ARTICLES − INDEX_MIN_LEANING_GROUPS + 1`
+  (2026-10-23) **바꾸지 않았다** — 매체가 2곳 이상이면 두 기준의 통과 집합이
+  같다(실측 27,540개 중 차이 0). 단 이건 상한이 `INDEX_MIN_ARTICLES − INDEX_MIN_OUTLETS + 1`
   (= 2) 이상일 때만 성립한다. 상한을 1로 내리면 갈리고, 그러면 404가 되는 페이지 집합이 바뀐다(P0-6).
   `entities/cluster/lib.test.ts`의 "색인 기준 — 수집 건수와 반영 건수가 같은 집합을 고른다"가
   이 결론을 들고 있다.

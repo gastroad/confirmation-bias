@@ -15,7 +15,7 @@ import type { Leaning, LeaningDistribution, LeaningGroup } from "@/entities/outl
 import type { ArticleWithOutlet } from "@/entities/article/@x/cluster";
 import { kstMinuteOfDay, formatClockTime } from "@/shared/lib/format";
 import type { ClusterSummary, ClusterDetail, ClusterStats, DaySummary } from "./model";
-import { INDEX_MIN_ARTICLES, INDEX_MIN_LEANING_GROUPS } from "./model";
+import { INDEX_MIN_ARTICLES, INDEX_MIN_OUTLETS } from "./model";
 
 // 서버 쿼리(server/queries/clusters.ts) 결과를 받는 입력 형태.
 // Prisma 결과가 구조적으로 호환되며, 여기(도메인 레이어)에서 DTO로 변환한다.
@@ -169,7 +169,24 @@ export function countLeaningGroups(dist: LeaningDistribution): number {
 }
 
 /**
+ * 한 진영만 다룬 이슈라면 그 진영. 진영이 둘 이상이거나 하나도 없으면(전부 미분류) null.
+ *
+ * 2026-12-28부터 "같은 진영 언론사 2곳 이상"이면 색인 대상이다. 그런 이슈는 편중 수치만으로는
+ * 사실을 말하지 못한다 — 중도만 다룬 이슈의 `tilt`는 0이라 "균형"으로 읽히는데, 실제로는 진보·
+ * 보수가 **둘 다 침묵한** 이슈다. 화면이 이 값을 보고 "균형" 대신 "중도만"이라고 적는다.
+ */
+export function soleLeaningGroup(dist: LeaningDistribution): LeaningGroup | null {
+  const present = LEANING_GROUP_ORDER.filter((g) => LEANING_GROUPS[g].some((l) => dist[l] > 0));
+  return present.length === 1 ? present[0] : null;
+}
+
+/**
  * 이 클러스터가 색인 대상인가. 기준의 근거는 `INDEX_MIN_ARTICLES` 주석에 있다.
+ *
+ * "진영 2개 이상 **또는** 같은 진영 2곳 이상"을 **"언론사 2곳 이상 + 분류된 진영 1개 이상"**으로
+ * 적는다. 진영이 2개면 매체도 2곳 이상이라 둘은 같은 조건이다. 미분류(`unknown`) 매체도
+ * `outletCount`에 들어가지만, DB의 `Outlet`이 전부 `OUTLETS`에 있어 실제로 생기지 않는다
+ * (2026-12-28 확인). SQL도 같은 규칙으로 센다(`count(DISTINCT o.id)`) — 둘이 갈리지 않는다.
  *
  * **기사 전부가 사진 캡션이면 기준을 넘어도 뺀다**(2026-10-23). 매체 둘이 같은 장면의 캡션만
  * 낸 이슈는 "같은 사건, 세 갈래 제목"을 세울 본 기사가 없고, 페이지 본문이 남의 캡션 목록이다.
@@ -180,12 +197,16 @@ export function countLeaningGroups(dist: LeaningDistribution): number {
  * 거기에도 이 상수를 넘겨 단일 출처를 유지한다.
  */
 export function isIndexableCluster(
-  cluster: Pick<ClusterSummary, "articleCount" | "leaningDistribution" | "photoOnly">
+  cluster: Pick<
+    ClusterSummary,
+    "articleCount" | "outletCount" | "leaningDistribution" | "photoOnly"
+  >
 ): boolean {
   return (
     !cluster.photoOnly &&
     cluster.articleCount >= INDEX_MIN_ARTICLES &&
-    countLeaningGroups(cluster.leaningDistribution) >= INDEX_MIN_LEANING_GROUPS
+    cluster.outletCount >= INDEX_MIN_OUTLETS &&
+    countLeaningGroups(cluster.leaningDistribution) >= 1
   );
 }
 
@@ -195,7 +216,7 @@ export function isIndexableCluster(
  */
 export const INDEX_CRITERIA = {
   minArticles: INDEX_MIN_ARTICLES,
-  minLeaningGroups: INDEX_MIN_LEANING_GROUPS,
+  minOutlets: INDEX_MIN_OUTLETS,
   groupByLeaning: GROUP_BY_LEANING,
 } as const;
 
@@ -251,7 +272,10 @@ export function findCappedOutlets(articles: readonly ArticleWithOutlet[]): Cappe
  * → docs/agent/adsense-compliance.md의 P0-6
  */
 export function shouldRemoveCluster(
-  cluster: Pick<ClusterSummary, "articleCount" | "leaningDistribution" | "photoOnly"> & {
+  cluster: Pick<
+    ClusterSummary,
+    "articleCount" | "outletCount" | "leaningDistribution" | "photoOnly"
+  > & {
     commentCount?: number;
   }
 ): boolean {
@@ -266,7 +290,11 @@ export function shouldRemoveCluster(
  * **"단독 보도"(언론사 1곳) 기준과 다른 집합이다.** 비색인인데 2개사 이상인 클러스터가
  * 3,254개(12%) 있어서, 단독 기준으로 가르면 그것들이 본 목록에 남아 404로 가는 링크가 된다.
  * 2026-10-22까지 있던 `partitionBySpread`가 그 기준이었고, 같은 실수를 다시 하지 않도록
- * 배럴에서 **제거했다.**
+ * 배럴에서 **제거했다.** 2026-12-28에 색인 기준이 "언론사 2곳 이상"으로 바뀐 뒤에도 두 집합은
+ * 다르다 — 2개사가 1건씩 낸 2건짜리 이슈와 사진만으로 된 이슈는 여전히 비색인이다.
+ *
+ * 한 진영만 다룬 이슈(같은 진영 2곳 이상)는 **따로 칸을 두지 않고** `comparable`에 함께 둔다.
+ * 다른 진영이 아무도 안 다뤘다는 것도 비교의 결과다.
  */
 export function partitionByIndexable(clusters: ClusterSummary[]): {
   comparable: ClusterSummary[];

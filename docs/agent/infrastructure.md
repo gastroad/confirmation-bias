@@ -245,22 +245,22 @@ DB가 싱가포르이므로 **Vercel 함수 리전을 같이 맞춰야 한다.**
 
 Next.js Metadata API 기반. 단일 출처는 `src/shared/config/site.ts`(SITE_URL·이름·설명·키워드).
 
-| 요소                | 위치                                          | 비고                                                                                                            |
-| ------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 전역 메타데이터     | `src/app/layout.tsx`                          | metadataBase·title.template·OG·Twitter·robots·canonical·viewport                                                |
-| 페이지별 메타데이터 | `src/app/clusters/[id]/page.tsx`              | `generateMetadata`(제목=대표기사, canonical, og:type=article)                                                   |
-| 날짜별 페이지       | `src/app/d/[date]/page.tsx`                   | `/d/YYYY-MM-DD`. 색인 기준을 넘긴 이슈가 0개인 날짜는 `robots: noindex`                                         |
-| 첫 화면 SSR         | `src/app/_feed-seed.ts`                       | 홈·날짜 페이지의 목록 첫 페이지를 서버에서 그린다. 본문 132자 → 1,342자 (2026-10-22)                            |
-| robots.txt          | `src/app/robots.ts`                           | `/api/` 차단, sitemap 링크                                                                                      |
-| sitemap.xml         | `src/app/sitemap.ts`                          | 홈 + **색인 기준을 넘긴** 날짜·클러스터만. `daily` 태그 캐시로 크롤당 DB 조회 억제(새 날짜가 생길 때 비운다)    |
-| 색인 기준           | `src/entities/cluster/model.ts`               | 기사 3건 이상 & 성향 진영 2개 이상. 미달은 `noindex, follow` → [adsense-compliance.md](./adsense-compliance.md) |
-| OG 이미지           | `src/app/opengraph-image.tsx`                 | `next/og` 동적 생성. 한글 폰트는 Google Fonts에서 TTF 로드, 실패 시 영문 폴백                                   |
-| 크롤러 메타데이터   | `next.config.ts`의 `htmlLimitedBots`          | JS 미실행 봇에 메타데이터를 head로 blocking 전송. 기본 목록 + 카카오톡·다음                                     |
-| 구조화 데이터       | `src/shared/seo/`                             | WebSite / CollectionPage+ItemList / BreadcrumbList (JSON-LD)                                                    |
-| 파비콘·로고         | `src/app/icon.svg`, `src/shared/ui/Logo.tsx`  | 프리즘 분광 마크(진보·중도·보수 분광). 헤더 락업·파비콘에 공유                                                  |
-| 이용약관            | `src/app/terms/`                              | 저작권·게시물 책임·금지행위. 푸터·sitemap에 링크                                                                |
-| 상태 화면           | `error.tsx` · `loading.tsx` · `not-found.tsx` | DB 장애·autosuspend wake 시 흰 화면 대신 재시도                                                                 |
-| 개인정보처리방침    | `src/app/privacy/`                            | AdSense·GDPR 요건. 문의처는 `site.ts`의 `CONTACT_EMAIL`                                                         |
+| 요소                | 위치                                          | 비고                                                                                                                            |
+| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 전역 메타데이터     | `src/app/layout.tsx`                          | metadataBase·title.template·OG·Twitter·robots·canonical·viewport                                                                |
+| 페이지별 메타데이터 | `src/app/clusters/[id]/page.tsx`              | `generateMetadata`(제목=대표기사, canonical, og:type=article)                                                                   |
+| 날짜별 페이지       | `src/app/d/[date]/page.tsx`                   | `/d/YYYY-MM-DD`. 색인 기준을 넘긴 이슈가 0개인 날짜는 `robots: noindex`                                                         |
+| 첫 화면 SSR         | `src/app/_feed-seed.ts`                       | 홈·날짜 페이지의 목록 첫 페이지를 서버에서 그린다. 본문 132자 → 1,342자 (2026-10-22)                                            |
+| robots.txt          | `src/app/robots.ts`                           | `/api/` 차단, sitemap 링크                                                                                                      |
+| sitemap.xml         | `src/app/sitemap.ts`                          | 홈 + **색인 기준을 넘긴** 날짜·클러스터만. `daily` 태그 캐시로 크롤당 DB 조회 억제(새 날짜가 생길 때 비운다)                    |
+| 색인 기준           | `src/entities/cluster/model.ts`               | 기사 3건 이상 & 언론사 2곳 이상(2026-12-28 — 한 진영만이어도 됨). 미달은 404 → [adsense-compliance.md](./adsense-compliance.md) |
+| OG 이미지           | `src/app/opengraph-image.tsx`                 | `next/og` 동적 생성. 한글 폰트는 Google Fonts에서 TTF 로드, 실패 시 영문 폴백                                                   |
+| 크롤러 메타데이터   | `next.config.ts`의 `htmlLimitedBots`          | JS 미실행 봇에 메타데이터를 head로 blocking 전송. 기본 목록 + 카카오톡·다음                                                     |
+| 구조화 데이터       | `src/shared/seo/`                             | WebSite / CollectionPage+ItemList / BreadcrumbList (JSON-LD)                                                                    |
+| 파비콘·로고         | `src/app/icon.svg`, `src/shared/ui/Logo.tsx`  | 프리즘 분광 마크(진보·중도·보수 분광). 헤더 락업·파비콘에 공유                                                                  |
+| 이용약관            | `src/app/terms/`                              | 저작권·게시물 책임·금지행위. 푸터·sitemap에 링크                                                                                |
+| 상태 화면           | `error.tsx` · `loading.tsx` · `not-found.tsx` | DB 장애·autosuspend wake 시 흰 화면 대신 재시도                                                                                 |
+| 개인정보처리방침    | `src/app/privacy/`                            | AdSense·GDPR 요건. 문의처는 `site.ts`의 `CONTACT_EMAIL`                                                                         |
 
 - **`generateMetadata`가 async면 메타데이터는 body 끝으로 스트리밍된다.** 인라인 스크립트가 head로
   옮기므로 브라우저와 Googlebot(JS 실행)은 문제없지만, JS를 실행하지 않는 크롤러는 못 읽는다.

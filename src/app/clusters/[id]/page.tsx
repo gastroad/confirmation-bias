@@ -64,8 +64,8 @@ export async function generateMetadata({
       modifiedTime: cluster.latestPublishedAt,
     },
     twitter: { card: "summary_large_image", title, description },
-    // 기사가 적거나 한 진영만 등장하는 클러스터는 "성향별 비교"가 성립하지 않는다.
-    // 페이지는 그대로 열어 두고 색인만 뺀다. follow는 남겨 링크 그래프를 유지한다.
+    // 기사가 적거나 언론사 1곳만 쓴 클러스터는 "성향별 비교"가 성립하지 않는다.
+    // (댓글이 달려 404를 면한 것만 여기 온다.) follow는 남겨 링크 그래프를 유지한다.
     // → entities/cluster의 INDEX_MIN_ARTICLES 주석
     ...(isIndexableCluster(cluster) ? {} : { robots: { index: false, follow: true } }),
   };

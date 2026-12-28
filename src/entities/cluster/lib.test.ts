@@ -11,6 +11,7 @@ import type { LeaningDistribution } from "@/entities/outlet/@x/cluster";
 import {
   countLeaningGroups,
   isIndexableCluster,
+  soleLeaningGroup,
   INDEX_CRITERIA,
   partitionByIndexable,
   shouldRemoveCluster,
@@ -25,7 +26,7 @@ import {
   findCappedOutlets,
 } from "./lib";
 import type { ClusterSummary } from "./model";
-import { INDEX_MIN_ARTICLES, INDEX_MIN_LEANING_GROUPS } from "./model";
+import { INDEX_MIN_ARTICLES, INDEX_MIN_OUTLETS } from "./model";
 
 function dist(partial: Partial<LeaningDistribution>): LeaningDistribution {
   return { ...emptyDistribution(), ...partial };
@@ -56,17 +57,8 @@ describe("isIndexableCluster", () => {
       isIndexableCluster({
         photoOnly: false,
         articleCount: INDEX_MIN_ARTICLES - 1,
+        outletCount: 2,
         leaningDistribution: dist({ left: 1, right: 1 }),
-      })
-    ).toBe(false);
-  });
-
-  it("한 진영만 등장하면 기사가 많아도 제외한다 — 비교가 성립하지 않는다", () => {
-    expect(
-      isIndexableCluster({
-        photoOnly: false,
-        articleCount: 12,
-        leaningDistribution: dist({ left: 8, center_left: 4 }),
       })
     ).toBe(false);
   });
@@ -76,46 +68,103 @@ describe("isIndexableCluster", () => {
       isIndexableCluster({
         photoOnly: false,
         articleCount: INDEX_MIN_ARTICLES,
+        outletCount: 2,
         leaningDistribution: dist({ left: 2, right: 1 }),
       })
     ).toBe(true);
   });
 
-  it("기사 전부가 사진 캡션이면 기준을 넘어도 제외한다 — 세울 본 기사가 없다", () => {
-    // 2026-10-22 주간 리포트 9위: 서울신문 캡션 2건 + 천지일보 [포토] 8건
-    const leaningDistribution = dist({ center: 2, right: OUTLET_ARTICLE_CAP });
-    expect(isIndexableCluster({ photoOnly: false, articleCount: 10, leaningDistribution })).toBe(
-      true
-    );
-    expect(isIndexableCluster({ photoOnly: true, articleCount: 10, leaningDistribution })).toBe(
-      false
-    );
+  // 2026-12-28 — 한 진영 여러 매체가 다뤘는데 다른 진영은 아무도 안 다뤘다는 것 자체가 비교의 결과다.
+  it("한 진영만 등장해도 그 진영 언론사가 2곳 이상이면 색인한다", () => {
+    expect(
+      isIndexableCluster({
+        photoOnly: false,
+        articleCount: 12,
+        outletCount: 2,
+        leaningDistribution: dist({ left: 8, center_left: 4 }),
+      })
+    ).toBe(true);
+    expect(
+      isIndexableCluster({
+        photoOnly: false,
+        articleCount: INDEX_MIN_ARTICLES,
+        outletCount: 3,
+        leaningDistribution: dist({ center: 3 }),
+      })
+    ).toBe(true);
   });
 
-  it("unknown 언론사만으로는 진영 수를 채우지 못한다", () => {
+  it("언론사 1곳만 쓴 이슈는 기사가 많아도 제외한다 — 그 매체의 단독 기사일 뿐이다", () => {
+    expect(
+      isIndexableCluster({
+        photoOnly: false,
+        articleCount: 12,
+        outletCount: 1,
+        leaningDistribution: dist({ right: OUTLET_ARTICLE_CAP }),
+      })
+    ).toBe(false);
+  });
+
+  it("같은 진영 2곳이어도 기사 하한은 두 진영 이슈와 똑같이 적용한다", () => {
+    expect(
+      isIndexableCluster({
+        photoOnly: false,
+        articleCount: INDEX_MIN_ARTICLES - 1,
+        outletCount: 2,
+        leaningDistribution: dist({ left: 1, center_left: 1 }),
+      })
+    ).toBe(false);
+  });
+
+  it("기사 전부가 사진 캡션이면 기준을 넘어도 제외한다 — 세울 본 기사가 없다", () => {
+    // 2026-10-22 주간 리포트 9위: 서울신문 캡션 2건 + 천지일보 [포토] 8건
+    const c = {
+      articleCount: 10,
+      outletCount: 2,
+      leaningDistribution: dist({ center: 2, right: OUTLET_ARTICLE_CAP }),
+    };
+    expect(isIndexableCluster({ ...c, photoOnly: false })).toBe(true);
+    expect(isIndexableCluster({ ...c, photoOnly: true })).toBe(false);
+  });
+
+  it("분류된 진영이 하나도 없으면 매체가 여럿이어도 제외한다", () => {
     expect(
       isIndexableCluster({
         photoOnly: false,
         articleCount: 9,
-        leaningDistribution: dist({ left: 8, unknown: 1 }),
+        outletCount: 2,
+        leaningDistribution: dist({ unknown: 6 }),
       })
     ).toBe(false);
+  });
+});
+
+describe("soleLeaningGroup", () => {
+  it("한 진영만 등장하면 그 진영", () => {
+    expect(soleLeaningGroup(dist({ left: 2, center_left: 1 }))).toBe("progressive");
+    expect(soleLeaningGroup(dist({ center: 3 }))).toBe("neutral");
+    expect(soleLeaningGroup(dist({ right: 1, unknown: 2 }))).toBe("conservative");
+  });
+
+  it("두 진영 이상이거나 분류된 진영이 없으면 null", () => {
+    expect(soleLeaningGroup(dist({ left: 1, right: 1 }))).toBeNull();
+    expect(soleLeaningGroup(dist({ unknown: 3 }))).toBeNull();
+    expect(soleLeaningGroup(dist({}))).toBeNull();
   });
 });
 
 // 색인 기준을 수집 건수(articleCount) 대신 반영 건수(countedArticleCount)로 잴지 검토했고
 // 바꾸지 않았다(2026-10-23). 두 기준의 통과 집합이 같아서다 — 실측 27,540개 중 차이 0건.
 //
-// 진영이 2개 이상이면 매체도 2곳 이상이다. 최악은 매체가 딱 그만큼이고 한 곳이 나머지를 다 쓴
-// 경우라, 반영 건수 ≥ (진영 하한 − 1) + min(남은 건수, 상한)이다. 그래서 상한이
-// `INDEX_MIN_ARTICLES − INDEX_MIN_LEANING_GROUPS + 1`(지금 2) 이상인 동안만 성립한다.
+// 언론사가 2곳 이상이어야 한다. 최악은 매체가 딱 그만큼이고 한 곳이 나머지를 다 쓴 경우라,
+// 반영 건수 ≥ (매체 하한 − 1) + min(남은 건수, 상한)이다. 그래서 상한이
+// `INDEX_MIN_ARTICLES − INDEX_MIN_OUTLETS + 1`(지금 2) 이상인 동안만 성립한다.
 // 상한을 1로 내리면 매체 2곳·2+1건 이슈가 수집 3건 / 반영 2건으로 갈린다 — 그때는 이 결론부터
 // 다시 내려야 한다(색인 집합이 바뀌면 404 집합이 바뀐다 → P0-6).
+// 2026-12-28 기준이 "진영 2개"에서 "언론사 2곳"으로 바뀌어도 이 하한은 그대로다(둘 다 2).
 describe("색인 기준 — 수집 건수와 반영 건수가 같은 집합을 고른다", () => {
   it("매체당 상한이 두 기준을 가르지 않을 만큼 크다", () => {
-    expect(OUTLET_ARTICLE_CAP).toBeGreaterThanOrEqual(
-      INDEX_MIN_ARTICLES - INDEX_MIN_LEANING_GROUPS + 1
-    );
+    expect(OUTLET_ARTICLE_CAP).toBeGreaterThanOrEqual(INDEX_MIN_ARTICLES - INDEX_MIN_OUTLETS + 1);
   });
 
   it("매체 구성·건수를 전부 돌려도 판정이 같다", () => {
@@ -131,10 +180,21 @@ describe("색인 기준 — 수집 건수와 반영 건수가 같은 집합을 �
         if (ids.length === 0) return;
         const leaningDistribution = countLeaningDistribution(ids);
         const counted = Object.values(leaningDistribution).reduce((a, b) => a + b, 0);
+        const outletCount = new Set(ids).size;
         expect(
-          isIndexableCluster({ photoOnly: false, articleCount: counted, leaningDistribution })
+          isIndexableCluster({
+            photoOnly: false,
+            articleCount: counted,
+            outletCount,
+            leaningDistribution,
+          })
         ).toBe(
-          isIndexableCluster({ photoOnly: false, articleCount: ids.length, leaningDistribution })
+          isIndexableCluster({
+            photoOnly: false,
+            articleCount: ids.length,
+            outletCount,
+            leaningDistribution,
+          })
         );
         compared++;
         return;
@@ -154,7 +214,7 @@ describe("INDEX_CRITERIA", () => {
   // 여기가 도메인 상수와 어긋나면 sitemap과 상세 페이지의 색인 판정이 갈린다.
   it("도메인 상수를 그대로 싣는다", () => {
     expect(INDEX_CRITERIA.minArticles).toBe(INDEX_MIN_ARTICLES);
-    expect(INDEX_CRITERIA.minLeaningGroups).toBe(INDEX_MIN_LEANING_GROUPS);
+    expect(INDEX_CRITERIA.minOutlets).toBe(INDEX_MIN_OUTLETS);
   });
 
   it("groupByLeaning이 LEANING_GROUPS를 빠짐없이 뒤집은 것이다", () => {
@@ -195,19 +255,38 @@ describe("partitionByIndexable", () => {
     ...over,
   });
 
-  it("색인 기준(기사 3건 & 진영 2개)으로 가른다", () => {
+  it("색인 기준(기사 3건 & 언론사 2곳)으로 가른다", () => {
     const { comparable, thin } = partitionByIndexable([
       cluster({ id: "ok", articleCount: 3, leaningDistribution: dist({ left: 2, right: 1 }) }),
       cluster({ id: "few", articleCount: 2, leaningDistribution: dist({ left: 1, right: 1 }) }),
-      cluster({ id: "one", articleCount: 5, leaningDistribution: dist({ left: 5 }) }),
+      cluster({
+        id: "solo",
+        articleCount: 5,
+        outletCount: 1,
+        leaningDistribution: dist({ left: 3 }),
+      }),
     ]);
     expect(comparable.map((c) => c.id)).toEqual(["ok"]);
-    expect(thin.map((c) => c.id)).toEqual(["few", "one"]);
+    expect(thin.map((c) => c.id)).toEqual(["few", "solo"]);
+  });
+
+  it("한 진영만 다룬 이슈는 따로 칸을 두지 않고 비교 가능 목록에 함께 둔다", () => {
+    const { comparable, thin } = partitionByIndexable([
+      cluster({ id: "both", articleCount: 9, leaningDistribution: dist({ left: 5, right: 4 }) }),
+      cluster({
+        id: "neutral-only",
+        articleCount: 4,
+        outletCount: 3,
+        leaningDistribution: dist({ center: 4 }),
+      }),
+    ]);
+    expect(comparable.map((c) => c.id)).toEqual(["both", "neutral-only"]);
+    expect(thin).toEqual([]);
   });
 
   it("단독 보도(언론사 1곳) 기준과 다른 집합이다", () => {
-    // 2개사가 다뤘지만 같은 진영 → 단독은 아닌데 색인 대상도 아니다.
-    // 실측 3,254개(12%)가 여기 해당한다. 단독 기준으로 가르면 본 목록에 남아 404 링크가 된다.
+    // 2개사가 1건씩 → 단독은 아닌데 기사 하한에 못 미쳐 색인 대상도 아니다.
+    // 단독 기준으로 가르면 본 목록에 남아 404 링크가 된다.
     const c = cluster({
       id: "x",
       outletCount: 2,
@@ -247,6 +326,7 @@ describe("shouldRemoveCluster", () => {
       shouldRemoveCluster({
         photoOnly: false,
         articleCount: 3,
+        outletCount: 2,
         leaningDistribution: dist({ left: 2, right: 1 }),
       })
     ).toBe(false);
@@ -257,6 +337,7 @@ describe("shouldRemoveCluster", () => {
       shouldRemoveCluster({
         photoOnly: false,
         articleCount: 1,
+        outletCount: 1,
         leaningDistribution: dist({ left: 1 }),
         commentCount: 0,
       })
@@ -268,6 +349,7 @@ describe("shouldRemoveCluster", () => {
       shouldRemoveCluster({
         photoOnly: false,
         articleCount: 1,
+        outletCount: 1,
         leaningDistribution: dist({ left: 1 }),
         commentCount: 1,
       })
@@ -278,6 +360,7 @@ describe("shouldRemoveCluster", () => {
     const photo = {
       photoOnly: true,
       articleCount: 10,
+      outletCount: 2,
       leaningDistribution: dist({ center: 2, right: 3 }),
     };
     expect(shouldRemoveCluster({ ...photo, commentCount: 0 })).toBe(true);
@@ -289,6 +372,7 @@ describe("shouldRemoveCluster", () => {
       shouldRemoveCluster({
         photoOnly: false,
         articleCount: 1,
+        outletCount: 1,
         leaningDistribution: dist({ left: 1 }),
       })
     ).toBe(true);
