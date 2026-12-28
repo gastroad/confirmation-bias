@@ -142,7 +142,9 @@ DB까지 간 요청(CDN 캐시 미스) 1,498건, 요청 사이 5분 공백이 4�
 | 5분       | 98% · ~$19 | 92% · ~$18  |
 | 1분       | 66% · ~$13 | 43% · ~$8   |
 
-가장 큰 레버는 **자동 절전 시간**이고, robots.txt는 그 위에서 효과가 난다. Vercel Bot Protection은
+가장 큰 레버는 **자동 절전 시간**인데 **Launch 플랜에서는 5분 미만으로 줄일 수 없다**(1분·299초
+모두 `suspend interval is too short for your plan`, 2026-12-28). 그래서 Launch에서는 표의 윗줄이
+현실이고, 비용을 더 줄이려면 DB까지 가는 요청 자체를 줄여야 한다(봇 차단·캐시). Vercel Bot Protection은
 Log 모드로 초안만 걸어 뒀다(카카오톡·페이스북 미리보기가 걸리는지 먼저 본다).
 
 - Hobby 플랜은 CDN 요청 로그를 **12시간**까지만 준다: `vercel logs requests --environment production --since 11h --json`.
