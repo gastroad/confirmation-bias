@@ -9,7 +9,8 @@
 npm run collect
 
 # 2. KST 하루치를 통째로 클러스터링. 멱등하므로 몇 번 돌려도 결과가 같다
-npm run cluster:day                                    # 어제(KST)
+npm run cluster:day                                    # 최근 14일 중 클러스터가 없는 날짜(cron 기본)
+npm run cluster:day -- --all --missing-only            # 전 기간에서 빠진 날짜만 — 장애 복구는 이것으로
 npm run cluster:day -- --date=2026-08-23
 npm run cluster:day -- --from=2026-06-01 --to=2026-08-23
 npm run cluster:day -- --all                           # 기사가 존재하는 모든 날짜
@@ -41,13 +42,16 @@ npm run backfill:photo-only
 
 ```bash
 # 6. 보존 기간(14일)이 지난 임베딩을 비운다 (멱등). 기본이 DRY RUN이고 cron이 매일 돌린다.
-#    첫 대량 회수만 사람이 한 번 --apply로 — cron은 --max-rows=5000에 걸려 대신하지 않는다
+#    cron은 --max-rows=5000으로 한 번에 최대 5,000행만(오래된 날짜부터) 비우고 다음 날 이어간다
 npm run prune:embeddings
 npm run prune:embeddings -- --apply
 ```
 
 → [infrastructure.md](./infrastructure.md)의 "임베딩 보존 기간". `VACUUM FULL`은 그 문서의 절차대로
 사람이 시각을 골라 한 번만 돌린다.
+
+**빠진 날짜를 메울 때는 `--missing-only`를 붙인다.** 클러스터가 0개인 날짜만 고르므로 잃을 URL이
+없다. cron 기본 실행도 같은 규칙으로 최근 14일을 훑는다 → `server/clustering/catch-up.ts`.
 
 ⚠️ **백필에 `cluster:day --all`을 쓰지 않는다.** `clusterDay`는 그 날짜의 클러스터를 지우고
 **새 id로 재생성**하므로 1만여 개 URL이 전부 바뀌고 이미 색인된 URL이 전량 404가 된다.
