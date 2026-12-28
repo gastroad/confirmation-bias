@@ -50,6 +50,19 @@ npm run prune:embeddings -- --apply
 → [infrastructure.md](./infrastructure.md)의 "임베딩 보존 기간". `VACUUM FULL`은 그 문서의 절차대로
 사람이 시각을 골라 한 번만 돌린다.
 
+```bash
+# 7. 사이트 캐시를 비우고 다시 채운다. cron(cluster-daily)이 클러스터링 직후 돌린다.
+#    .env에 REVALIDATE_SECRET 필요(Vercel 프로덕션 환경변수 · GitHub Secret과 같은 값)
+npm run cache:refresh -- --dry-run
+npm run cache:refresh                  # 최근 36시간에 생긴 클러스터의 날짜
+npm run cache:refresh -- --all         # 확정 캐시(상세·날짜 목록)까지 통째로
+```
+
+**확정 데이터(상세·날짜 목록)는 캐시 만료가 없다.** DB를 손으로 바꾼 뒤에는 이걸 돌려야 화면에
+보인다. 백필 3종(`backfill:*`)은 끝에 스스로 비운다. 로컬에서 `cluster:day`를 돌린 경우 다음 cron이
+36시간 안에 생긴 날짜를 비우므로 하루 안에 저절로 보이지만, 바로 보려면 이걸 돌린다
+→ [caching.md](./caching.md)의 "바뀔 때만 비운다".
+
 **빠진 날짜를 메울 때는 `--missing-only`를 붙인다.** 클러스터가 0개인 날짜만 고르므로 잃을 URL이
 없다. 아직 닫히지 않은 오늘(KST)은 고르지 않는다 — 반쯤 찬 하루가 굳으면 그 뒤엔
 "클러스터 있음"이라 다시 돌지 않는다. cron 기본 실행도 같은 규칙으로 최근 14일을 훑는다 → `server/clustering/catch-up.ts`.

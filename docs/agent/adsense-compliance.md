@@ -404,7 +404,10 @@ Next가 새 페이지가 준비될 때까지 이전 화면을 그대로 보여�
       DB 비용은 기존 `unstable_cache`(6h)가 막으므로 크롤러가 몰려도 조회는 6시간에 한 번이다.
       로컬 실측 **2,557 → 4,556 URL**(클러스터 4,417 · 날짜 116, ~2026-10-21), `lastmod`도 현재 시각.
 - [ ] **Search Console에서 sitemap을 재제출**하고 "읽은 날짜"가 갱신되는지 본다. ← **다음 할 일**
-- [ ] **(보류) 파이프라인이 끝나면 캐시를 무효화한다.** `revalidateTag`를 부르는 보호된
+- [x] **파이프라인이 끝나면 캐시를 무효화한다** ✅ (2026-12-28) — `/api/revalidate` +
+      `cluster-daily.yml`의 "Refresh site cache". 확정 데이터는 만료를 없앴다 → [caching.md](./caching.md).
+      아래는 보류할 당시의 기록이다.
+      `revalidateTag`를 부르는 보호된
       라우트를 두고 `cluster-daily.yml`이 마지막에 호출한다(시크릿 토큰 필요 → Vercel 환경변수 +
       GitHub Secret). 태그가 이미 달려 있으므로 **호출부만 추가하면 9곳이 함께 풀린다.**
       sitemap을 동적으로 바꿔 급한 불은 껐으므로 **지금은 보류**한다(나머지 8곳은 TTL이 돈다).

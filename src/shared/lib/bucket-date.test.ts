@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  adjacentBucketDates,
   isValidBucketDate,
   formatBucketDateLabel,
   formatBucketDateShort,
@@ -79,5 +80,29 @@ describe("bucketDateWeekday", () => {
     expect(bucketDateWeekday("2026-08-24")).toBe("월");
     expect(bucketDateWeekday("2026-08-23")).toBe("일");
     expect(bucketDateWeekday("2026-08-29")).toBe("토");
+  });
+});
+
+describe("adjacentBucketDates", () => {
+  const dates = ["2026-12-27", "2026-12-25", "2026-12-26", "2026-12-01"];
+
+  it("바로 앞뒤 날짜를 고른다 — 입력 순서와 무관하다", () => {
+    expect(adjacentBucketDates(dates, "2026-12-26")).toEqual({
+      prev: "2026-12-25",
+      next: "2026-12-27",
+    });
+  });
+
+  it("빈 날짜(목록에 없는 날)도 가장 가까운 앞뒤를 찾는다", () => {
+    expect(adjacentBucketDates(dates, "2026-12-10")).toEqual({
+      prev: "2026-12-01",
+      next: "2026-12-25",
+    });
+  });
+
+  it("끝에서는 null이다", () => {
+    expect(adjacentBucketDates(dates, "2026-12-27").next).toBeNull();
+    expect(adjacentBucketDates(dates, "2026-12-01").prev).toBeNull();
+    expect(adjacentBucketDates([], "2026-12-01")).toEqual({ prev: null, next: null });
   });
 });

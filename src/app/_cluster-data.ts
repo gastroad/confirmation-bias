@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { findClusterSummaryPage, findClusterStats } from "@server/queries/clusters";
-import { CACHE_TTL, DTO_VERSION } from "@server/cache";
+import { DTO_VERSION, cachePolicyFor } from "@server/cache";
 import {
   toClusterSummary,
   toClusterStats,
@@ -19,35 +19,48 @@ import type { ClustersPage, ClusterStats } from "@/entities/cluster";
  * **DTO로 바꾼 뒤에 캐시한다** — `unstable_cache`는 반환값을 JSON 직렬화하므로 Prisma row를
  * 그대로 캐시하면 `Date`가 문자열로 돌아와 도메인 매핑이 깨진다. → docs/agent/caching.md
  */
-export const getClustersPage = unstable_cache(
-  async (
-    cursor: string | undefined,
-    limit: number | undefined,
-    outletIds: string[],
-    bucketDateIso: string | undefined
-  ): Promise<ClustersPage> => {
-    const { rows, nextCursor } = await findClusterSummaryPage({
-      cursor,
-      limit,
-      outletIds,
-      bucketDate: bucketDateIso ? new Date(bucketDateIso) : undefined,
-    });
-    return { items: rows.map(toClusterSummary), nextCursor };
-  },
-  ["clusters-page", DTO_VERSION],
-  { revalidate: CACHE_TTL.clusterList, tags: ["clusters"] }
-);
-
-export const getClusterStats = unstable_cache(
-  async (outletIds: string[], bucketDateIso: string | undefined): Promise<ClusterStats> =>
-    toClusterStats(
-      await findClusterStats(
+// 태그가 날짜마다 달라(`day:*`) 호출할 때 감싼다. 키는 인자로 갈리므로 감싸는 위치와 무관하다.
+export function getClustersPage(
+  cursor: string | undefined,
+  limit: number | undefined,
+  outletIds: string[],
+  bucketDateIso: string | undefined
+): Promise<ClustersPage> {
+  return unstable_cache(
+    async (
+      cursor: string | undefined,
+      limit: number | undefined,
+      outletIds: string[],
+      bucketDateIso: string | undefined
+    ): Promise<ClustersPage> => {
+      const { rows, nextCursor } = await findClusterSummaryPage({
+        cursor,
+        limit,
         outletIds,
-        bucketDateIso ? new Date(bucketDateIso) : undefined,
-        INDEX_CRITERIA,
-        STATS_OUTLET_ARTICLE_CAP
-      )
-    ),
-  ["clusters-stats", DTO_VERSION],
-  { revalidate: CACHE_TTL.clusterList, tags: ["clusters"] }
-);
+        bucketDate: bucketDateIso ? new Date(bucketDateIso) : undefined,
+      });
+      return { items: rows.map(toClusterSummary), nextCursor };
+    },
+    ["clusters-page", DTO_VERSION],
+    cachePolicyFor(bucketDateIso)
+  )(cursor, limit, outletIds, bucketDateIso);
+}
+
+export function getClusterStats(
+  outletIds: string[],
+  bucketDateIso: string | undefined
+): Promise<ClusterStats> {
+  return unstable_cache(
+    async (outletIds: string[], bucketDateIso: string | undefined): Promise<ClusterStats> =>
+      toClusterStats(
+        await findClusterStats(
+          outletIds,
+          bucketDateIso ? new Date(bucketDateIso) : undefined,
+          INDEX_CRITERIA,
+          STATS_OUTLET_ARTICLE_CAP
+        )
+      ),
+    ["clusters-stats", DTO_VERSION],
+    cachePolicyFor(bucketDateIso)
+  )(outletIds, bucketDateIso);
+}

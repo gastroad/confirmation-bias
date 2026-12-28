@@ -18,6 +18,7 @@ RSS 피드
           ├─ summary.ts — 진영별 보도·침묵·시차를 문장으로 (자체 작성 텍스트)
           └─ 트랜잭션: 해당 날짜 클러스터 삭제 → 재생성 → 기사 배정  ⇒ 멱등
   scripts/prune-embeddings.ts   — 같은 cron 뒤에. 14일 지난 임베딩을 NULL로 (storage 증가율 1/3)
+  scripts/refresh-cache.ts      — 같은 cron 끝에. /api/revalidate로 사이트 캐시를 비우고 다시 채운다
               │
               └─▶ server/queries/*  — 순수 Prisma 조회 (커서 페이지네이션/집계)
                     └─▶ API 라우트 (src/app/api/**)  — 파라미터 파싱 + 도메인 매핑
@@ -34,7 +35,8 @@ RSS 피드
 | `server/db.ts`                        | Prisma 싱글턴. 전체 BE에서 이것만 import                                             |
 | `server/auth.ts`                      | Neon Auth 인스턴스 + 세션 래퍼. **SDK 의존을 여기로 격리** → [auth.md](./auth.md)    |
 | `server/session-cookie.ts`            | 세션 쿠키 존재 판정(순수 함수). 왕복 단축 → [caching.md](./caching.md)               |
-| `server/cache.ts`                     | 캐시 수명 상수. 캐싱은 DTO 경계에서 → [caching.md](./caching.md)                     |
+| `server/cache.ts`                     | 캐시 태그·수명. 캐싱은 DTO 경계에서 → [caching.md](./caching.md)                     |
+| `server/site-cache.ts`                | 배포된 사이트의 캐시 비우기(`/api/revalidate` 호출). 파이프라인·백필이 쓴다          |
 | `server/github.ts`                    | `workflow_dispatch` 호출 (관리자 수동 트리거)                                        |
 | `server/queries/clusters.ts`          | 클러스터 조회(커서 페이지네이션·상세·집계). 순수 Prisma                              |
 | `server/queries/days.ts`              | 날짜별 집계(날짜 내비·sitemap). `Cluster`만으로 계산                                 |
@@ -59,6 +61,7 @@ RSS 피드
 | `scripts/backfill-photo-only.ts`      | `Cluster.photoOnly`(기사 전부가 사진 캡션)만 UPDATE. 참이면 색인 제외 → 404          |
 | `scripts/backfill-summary.ts`         | 기존 클러스터에 `summary`만 UPDATE. **클러스터를 재생성하지 않는다**                 |
 | `scripts/prune-embeddings.ts`         | 14일 지난 임베딩을 비운다. **기본 dry-run**. VACUUM은 안 한다                        |
+| `scripts/refresh-cache.ts`            | 클러스터링 뒤 사이트 캐시를 비우고 다시 채운다 → [caching.md](./caching.md)          |
 | `scripts/grant-admin.ts`              | 최초 관리자 부여(`neon_auth."user"` 직접 갱신) → [auth.md](./auth.md)                |
 | `scripts/vercel-ignore-build.sh`      | Vercel Ignored Build Step. 워크트리 씨앗 커밋의 프리뷰 빌드를 건너뛴다               |
 | `prisma/schema.prisma`                | Outlet / Cluster / Article 모델                                                      |
@@ -110,7 +113,7 @@ app/             — Next.js App Router
   weekly/        — 주간 리포트(선별 게재). 선별 규칙은 `entities/cluster`에, 화면에도 그대로 노출
   error.tsx · not-found.tsx — 상태 화면 (**loading.tsx는 두지 않는다** — 아래 "상태 코드")
   admin/         — 관리자 전용. 수집·클러스터링 트리거 · comments(댓글 관리) · blocked(저작권 차단)
-  api/           — clusters · clusters/[id] · clusters/stats · days · comments · auth/[...path]
+  api/           — clusters · clusters/[id] · clusters/stats · days · comments · auth/[...path] · revalidate
 proxy.ts         — 라우트 보호. Next 16에서 middleware.ts가 이 이름으로 바뀌었다
 ```
 

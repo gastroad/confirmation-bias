@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { findClustersInRange } from "@server/queries/clusters";
 import { findLatestBucketDate } from "@server/queries/days";
-import { CACHE_TTL, DTO_VERSION } from "@server/cache";
+import { CACHE_TAGS, CACHE_TTL, DTO_VERSION } from "@server/cache";
 import {
   toClusterSummary,
   isIndexableCluster,
@@ -76,5 +76,5 @@ export const getWeeklyReport = unstable_cache(
     };
   },
   ["weekly-report", DTO_VERSION],
-  { revalidate: CACHE_TTL.outlets, tags: ["clusters", "days"] }
+  { revalidate: CACHE_TTL.daily, tags: [CACHE_TAGS.daily] }
 );

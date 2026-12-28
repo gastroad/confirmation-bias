@@ -1,12 +1,10 @@
 import { unstable_cache } from "next/cache";
-import {
-  findLatestBucketDate,
-  findDaySummary,
-  findAdjacentBucketDates,
-} from "@server/queries/days";
+import { findDaySummaries, findDaySummary } from "@server/queries/days";
 import { countIndexableClusters } from "@server/queries/clusters";
-import { CACHE_TTL, DTO_VERSION } from "@server/cache";
-import { INDEX_CRITERIA } from "@/entities/cluster";
+import { CACHE_TAGS, CACHE_TTL, DTO_VERSION, cachePolicyFor } from "@server/cache";
+import { INDEX_CRITERIA, toDaySummary } from "@/entities/cluster";
+import type { DaySummary } from "@/entities/cluster";
+import { adjacentBucketDates } from "@/shared/lib/bucket-date";
 
 /**
  * 날짜 내비게이션이 쓰는 값들. 홈과 `/d/[date]`가 공유한다.
@@ -24,32 +22,52 @@ export interface DayNavData {
   indexableClusterCount: number;
 }
 
-const toIso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
-
-export const getDayNav = unstable_cache(
-  async (dateIso: string): Promise<DayNavData> => {
-    const bucket = new Date(`${dateIso}T00:00:00Z`);
-    const [summary, adjacent, indexableClusterCount] = await Promise.all([
-      findDaySummary(bucket),
-      findAdjacentBucketDates(bucket),
-      countIndexableClusters(INDEX_CRITERIA, { bucketDate: bucket }),
-    ]);
-    return {
-      date: dateIso,
-      prevDate: toIso(adjacent.prev),
-      nextDate: toIso(adjacent.next),
-      clusterCount: summary?.clusterCount ?? 0,
-      articleCount: summary?.articleCount ?? 0,
-      indexableClusterCount,
-    };
-  },
-  ["day-nav", DTO_VERSION],
-  { revalidate: CACHE_TTL.days, tags: ["days"] }
+/**
+ * 데이터가 있는 날짜 전부(최신순). `/api/days`·최신 날짜·앞뒤 날짜가 이 한 항목을 쓴다.
+ * 새 날짜가 생길 때만 바뀐다 → `daily`.
+ */
+export const getDaySummaries = unstable_cache(
+  async (): Promise<DaySummary[]> => (await findDaySummaries()).map(toDaySummary),
+  ["days", DTO_VERSION],
+  { revalidate: CACHE_TTL.daily, tags: [CACHE_TAGS.daily] }
 );
 
 /** 데이터가 있는 가장 최근 날짜("YYYY-MM-DD"). 없으면 null. */
-export const getLatestDate = unstable_cache(
-  async (): Promise<string | null> => toIso(await findLatestBucketDate()),
-  ["latest-date", DTO_VERSION],
-  { revalidate: CACHE_TTL.days, tags: ["days"] }
-);
+export async function getLatestDate(): Promise<string | null> {
+  return (await getDaySummaries())[0]?.date ?? null;
+}
+
+type DaySnapshot = Pick<DayNavData, "clusterCount" | "articleCount" | "indexableClusterCount">;
+
+/**
+ * 그 날짜의 건수. **클러스터링이 끝나면 굳는다** → 만료 없음(`archive` + `day:*`).
+ * 앞뒤 날짜는 여기 넣지 않는다 — 새 날짜가 생기면 바로 전 최신 날짜의 "다음"이 바뀌므로,
+ * 그것까지 넣으면 지난 날짜 페이지 전부를 매일 다시 읽어야 한다.
+ */
+function getDaySnapshot(dateIso: string): Promise<DaySnapshot> {
+  return unstable_cache(
+    async (dateIso: string): Promise<DaySnapshot> => {
+      const bucket = new Date(`${dateIso}T00:00:00Z`);
+      const [summary, indexableClusterCount] = await Promise.all([
+        findDaySummary(bucket),
+        countIndexableClusters(INDEX_CRITERIA, { bucketDate: bucket }),
+      ]);
+      return {
+        clusterCount: summary?.clusterCount ?? 0,
+        articleCount: summary?.articleCount ?? 0,
+        indexableClusterCount,
+      };
+    },
+    ["day-snapshot", DTO_VERSION],
+    cachePolicyFor(dateIso)
+  )(dateIso);
+}
+
+export async function getDayNav(dateIso: string): Promise<DayNavData> {
+  const [days, snapshot] = await Promise.all([getDaySummaries(), getDaySnapshot(dateIso)]);
+  const { prev, next } = adjacentBucketDates(
+    days.map((d) => d.date),
+    dateIso
+  );
+  return { date: dateIso, prevDate: prev, nextDate: next, ...snapshot };
+}
