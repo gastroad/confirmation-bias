@@ -103,7 +103,7 @@ export async function findOutletRecentClusters(
   outletId: string,
   criteria: {
     minArticles: number;
-    minLeaningGroups: number;
+    minOutlets: number;
     groupByLeaning: Record<string, string>;
   },
   limit = 10
@@ -123,13 +123,13 @@ export async function findOutletRecentClusters(
          WHERE mine."clusterId" = cl.id AND mine."outletId" = $5
        )
      GROUP BY cl.id, cl."representativeTitle", cl."bucketDate", cl."articleCount"
-     HAVING count(DISTINCT grp.name) >= $4::int
+     HAVING count(DISTINCT grp.name) >= 1 AND count(DISTINCT o.id) >= $4::int
      ORDER BY cl."bucketDate" DESC, cl."articleCount" DESC, cl.id DESC
      LIMIT $6::int`,
     entries.map(([l]) => l),
     entries.map(([, g]) => g),
     criteria.minArticles,
-    criteria.minLeaningGroups,
+    criteria.minOutlets,
     outletId,
     limit
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "../_shell";
 import { OUTLET_ARTICLE_CAP, TILT_BALANCE_THRESHOLD } from "@/entities/outlet";
-import { ClusterCard, INDEX_MIN_ARTICLES } from "@/entities/cluster";
+import { ClusterCard, INDEX_MIN_ARTICLES, INDEX_MIN_OUTLETS } from "@/entities/cluster";
 import type { ClusterSummary } from "@/entities/cluster";
 import { SITE_NAME } from "@/shared/config/site";
 import { getWeeklyReport, WEEK_DAYS, TOP_SPLIT, TOP_SHARED, SPLIT_MIN_ARTICLES } from "./_data";
@@ -62,8 +62,9 @@ export default async function WeeklyPage() {
               <strong>세 진영이 모두 다룬 이슈</strong>를 골랐습니다.
             </p>
             <p className={styles.criteria}>
-              <strong>선별 기준</strong> — 기사 {INDEX_MIN_ARTICLES}건 이상이면서 서로 다른 진영이
-              2개 이상 등장한 이슈만 후보로 둡니다. 편중 목록은 여기에 더해{" "}
+              <strong>선별 기준</strong> — 기사 {INDEX_MIN_ARTICLES}건 이상이면서 언론사{" "}
+              {INDEX_MIN_OUTLETS}곳 이상이 다룬 이슈만 후보로 둡니다(한 진영의 여러 매체만 다룬
+              이슈도 포함합니다). 편중 목록은 여기에 더해{" "}
               <strong>반영 기사 {SPLIT_MIN_ARTICLES}건 이상</strong>만 봅니다 — 3~4건짜리는 한 건만
               갈려도 ±75%p가 나와 수치가 과장됩니다. 한 매체는 한 이슈에서 최대 {OUTLET_ARTICLE_CAP}
               건까지만 셉니다. 그중 진보 기사 비율 − 보수 기사 비율(%p)이 ±{TILT_BALANCE_THRESHOLD}

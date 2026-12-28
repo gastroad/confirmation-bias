@@ -13,6 +13,7 @@ import {
 import {
   ClusterCard,
   INDEX_MIN_ARTICLES,
+  INDEX_MIN_OUTLETS,
   clusterQueryKeys,
   fetchClustersPage,
   fetchClusterStats,
@@ -144,8 +145,9 @@ export function ClusterFeed({ date, outletIds = [] }: ClusterFeedProps = {}) {
 
   const clusters = data?.pages.flatMap((p) => p.items) ?? [];
   // 색인 기준으로 가른다 — thin 쪽은 상세 페이지가 404라 **링크를 걸 수 없다**.
-  // 단독 보도(언론사 1곳) 기준으로 가르면 비색인인데 2개사 이상인 3,254개가 본 목록에
-  // 남아 깨진 링크가 된다 → entities/cluster의 partitionByIndexable
+  // 단독 보도(언론사 1곳) 기준으로 가르면 비색인인데 2개사 이상인 것(2건짜리·사진만)이
+  // 본 목록에 남아 깨진 링크가 된다 → entities/cluster의 partitionByIndexable
+  // 한 진영만 다룬 이슈(같은 진영 2곳 이상)는 comparable에 함께 들어온다 — 칸을 따로 두지 않는다.
   const { comparable, thin } = partitionByIndexable(clusters);
 
   return (
@@ -222,7 +224,8 @@ export function ClusterFeed({ date, outletIds = [] }: ClusterFeedProps = {}) {
                 <summary className={styles.soloSummary}>
                   비교가 성립하지 않는 이슈 <b>{thin.length}</b>건
                   <span className={styles.soloHint}>
-                    기사 {INDEX_MIN_ARTICLES}건 미만이거나 한 진영만 다룸 · 개별 페이지 없음
+                    기사 {INDEX_MIN_ARTICLES}건 미만이거나 언론사 {INDEX_MIN_OUTLETS}곳 미만 · 개별
+                    페이지 없음
                   </span>
                 </summary>
                 <ul className={styles.soloList}>

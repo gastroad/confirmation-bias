@@ -14,7 +14,7 @@ import {
   tiltSide,
   workTiltExample,
 } from "@/entities/outlet";
-import { INDEX_MIN_ARTICLES, INDEX_MIN_LEANING_GROUPS } from "@/entities/cluster";
+import { INDEX_MIN_ARTICLES, INDEX_MIN_OUTLETS } from "@/entities/cluster";
 import { SITE_NAME, CONTACT_EMAIL } from "@/shared/config/site";
 import * as styles from "./about.css";
 
@@ -233,12 +233,14 @@ export default function AboutPage() {
           목록 화면에도 그대로 적어 둡니다.
         </p>
         <p className={styles.paragraph}>
-          검색엔진에 노출되는 사건은{" "}
+          개별 페이지를 두는 사건은{" "}
           <strong>
-            기사 {INDEX_MIN_ARTICLES}건 이상, 서로 다른 진영 {INDEX_MIN_LEANING_GROUPS}개 이상
+            기사 {INDEX_MIN_ARTICLES}건 이상, 언론사 {INDEX_MIN_OUTLETS}곳 이상
           </strong>
-          이 등장한 것으로 한정합니다. 한 매체만 쓴 사건은 비교할 대상이 없어 이 서비스가 더할 수
-          있는 게 없기 때문입니다. 그런 사건도 사이트에서는 그대로 볼 수 있습니다.
+          이 다룬 것으로 한정합니다. 한 매체만 쓴 사건은 그 매체의 단독 기사일 뿐이라 비교할 대상이
+          없습니다. 반면 한 진영의 여러 매체만 다루고 다른 진영은 아무도 다루지 않은 사건은 그 침묵
+          자체가 비교의 결과이므로 함께 싣습니다. 기준에 못 미친 사건은 날짜별 목록에 제목만
+          남깁니다.
         </p>
       </section>
 

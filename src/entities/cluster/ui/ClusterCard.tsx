@@ -1,6 +1,7 @@
 import { LeaningBar, TiltLabel } from "@/entities/outlet/@x/cluster";
 import { formatBucketDateShort } from "@/shared/lib/bucket-date";
 import type { ClusterSummary } from "../model";
+import { soleLeaningGroup } from "../lib";
 import * as styles from "./ClusterCard.css";
 
 interface Props {
@@ -44,7 +45,11 @@ export function ClusterCard({
           <em className={styles.num}>{cluster.articleCount}</em>건 ·{" "}
           <em className={styles.num}>{cluster.outletCount}</em>개사
         </span>
-        <TiltLabel tilt={cluster.tilt} showUnit={showTiltUnit} />
+        <TiltLabel
+          tilt={cluster.tilt}
+          showUnit={showTiltUnit}
+          only={soleLeaningGroup(cluster.leaningDistribution)}
+        />
       </div>
     </div>
   );

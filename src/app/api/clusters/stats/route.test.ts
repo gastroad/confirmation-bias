@@ -39,7 +39,7 @@ describe("GET /api/clusters/stats", () => {
     // 세 번째 인자는 색인 기준(INDEX_CRITERIA) — "비교 가능한 이슈" 수를 같은 쿼리에서 센다.
     const [outletIds, bucketDate, criteria] = findClusterStats.mock.calls.at(-1)!;
     expect([outletIds, bucketDate]).toEqual([[], undefined]);
-    expect(criteria).toMatchObject({ minArticles: 3, minLeaningGroups: 2 });
+    expect(criteria).toMatchObject({ minArticles: 3, minOutlets: 2 });
   });
 
   it("매체당 상한을 쿼리에 넘긴다 — 하루 막대가 이슈 카드와 같은 규칙으로 센다", async () => {
