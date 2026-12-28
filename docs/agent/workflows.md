@@ -51,7 +51,8 @@ npm run prune:embeddings -- --apply
 사람이 시각을 골라 한 번만 돌린다.
 
 **빠진 날짜를 메울 때는 `--missing-only`를 붙인다.** 클러스터가 0개인 날짜만 고르므로 잃을 URL이
-없다. cron 기본 실행도 같은 규칙으로 최근 14일을 훑는다 → `server/clustering/catch-up.ts`.
+없다. 아직 닫히지 않은 오늘(KST)은 고르지 않는다 — 반쯤 찬 하루가 굳으면 그 뒤엔
+"클러스터 있음"이라 다시 돌지 않는다. cron 기본 실행도 같은 규칙으로 최근 14일을 훑는다 → `server/clustering/catch-up.ts`.
 
 ⚠️ **백필에 `cluster:day --all`을 쓰지 않는다.** `clusterDay`는 그 날짜의 클러스터를 지우고
 **새 id로 재생성**하므로 1만여 개 URL이 전부 바뀌고 이미 색인된 URL이 전량 404가 된다.
