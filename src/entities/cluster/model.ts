@@ -54,6 +54,8 @@ export interface DaySummary {
   date: string;
   clusterCount: number;
   articleCount: number;
+  /** 색인 기준을 넘긴("비교 가능한") 클러스터 수. 달력이 날짜의 명암을 이것으로 가른다. */
+  indexableClusterCount: number;
 }
 
 /** 필터 적용된 목록 전체 집계 (StatsBar용) */

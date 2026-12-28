@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { findDaySummaries, findDaySummary } from "@server/queries/days";
-import { countIndexableClusters } from "@server/queries/clusters";
+import { countIndexableClusters, countIndexableClustersByDay } from "@server/queries/clusters";
 import { CACHE_TAGS, CACHE_TTL, DTO_VERSION, cachePolicyFor } from "@server/cache";
 import { INDEX_CRITERIA, toDaySummary } from "@/entities/cluster";
 import type { DaySummary } from "@/entities/cluster";
@@ -23,13 +23,21 @@ export interface DayNavData {
 }
 
 /**
- * 데이터가 있는 날짜 전부(최신순). `/api/days`·최신 날짜·앞뒤 날짜가 이 한 항목을 쓴다.
- * 새 날짜가 생길 때만 바뀐다 → `daily`.
+ * 데이터가 있는 날짜 전부(최신순). `/api/days`(달력)·최신 날짜·앞뒤 날짜가 이 한 항목을 쓴다.
+ * 새 날짜가 생길 때 바뀐다 → `daily`. 날짜별 색인 대상 수는 저작권 차단·백필로도 바뀌므로
+ * `archive`도 단다(둘 다 드물다).
  */
 export const getDaySummaries = unstable_cache(
-  async (): Promise<DaySummary[]> => (await findDaySummaries()).map(toDaySummary),
+  async (): Promise<DaySummary[]> => {
+    const [days, indexable] = await Promise.all([
+      findDaySummaries(),
+      countIndexableClustersByDay(INDEX_CRITERIA),
+    ]);
+    const indexableByDay = new Map(indexable.map((r) => [r.bucketDate.getTime(), r.count]));
+    return days.map((d) => toDaySummary(d, indexableByDay.get(d.bucketDate.getTime()) ?? 0));
+  },
   ["days", DTO_VERSION],
-  { revalidate: CACHE_TTL.daily, tags: [CACHE_TAGS.daily] }
+  { revalidate: CACHE_TTL.daily, tags: [CACHE_TAGS.daily, CACHE_TAGS.archive] }
 );
 
 /** 데이터가 있는 가장 최근 날짜("YYYY-MM-DD"). 없으면 null. */

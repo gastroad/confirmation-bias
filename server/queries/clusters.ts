@@ -86,17 +86,37 @@ interface ClusterRefRow {
  */
 export async function findIndexableClusterRefs(criteria: IndexCriteria) {
   return db.$queryRawUnsafe<ClusterRefRow[]>(
-    `WITH grp AS (SELECT * FROM unnest($1::text[], $2::text[]) AS t(leaning, name))
-     SELECT cl.id, cl."updatedAt", cl."bucketDate"
-     FROM "Cluster" cl
-     JOIN "Article" a ON a."clusterId" = cl.id
-     JOIN "Outlet" o ON o.id = a."outletId"
-     LEFT JOIN grp ON grp.leaning = o.leaning
-     WHERE cl."articleCount" >= $3::int
-       AND cl."photoOnly" = false
-     GROUP BY cl.id, cl."updatedAt", cl."bucketDate"
-     HAVING count(DISTINCT grp.name) >= $4::int
-     ORDER BY cl."bucketDate" DESC, cl.id DESC`,
+    `${INDEXABLE_CLUSTERS_SQL}
+     SELECT id, "updatedAt", "bucketDate" FROM indexable
+     ORDER BY "bucketDate" DESC, id DESC`,
+    ...criteriaParams(criteria)
+  );
+}
+
+// 전 기간의 색인 대상 클러스터(`indexable` CTE). 사이트맵과 날짜별 집계(달력)가 **같은 판정**을
+// 쓰도록 한 곳에 둔다 — 기준을 바꿀 때 한쪽만 고치면 달력이 "비교 가능"이라 칠한 날짜가
+// 사이트맵에서는 빠지는 식으로 갈린다.
+const INDEXABLE_CLUSTERS_SQL = `WITH grp AS (SELECT * FROM unnest($1::text[], $2::text[]) AS t(leaning, name)),
+     indexable AS (
+       SELECT cl.id, cl."updatedAt", cl."bucketDate"
+       FROM "Cluster" cl
+       JOIN "Article" a ON a."clusterId" = cl.id
+       JOIN "Outlet" o ON o.id = a."outletId"
+       LEFT JOIN grp ON grp.leaning = o.leaning
+       WHERE cl."articleCount" >= $3::int
+         AND cl."photoOnly" = false
+       GROUP BY cl.id, cl."updatedAt", cl."bucketDate"
+       HAVING count(DISTINCT grp.name) >= $4::int
+     )`;
+
+/**
+ * 날짜별 색인 대상 클러스터 수. 0인 날짜는 행이 없다. 달력이 날짜의 명암을 가른다.
+ * 행 수가 클러스터가 아니라 날짜 수라 사이트맵 조회보다 egress가 훨씬 작다.
+ */
+export async function countIndexableClustersByDay(criteria: IndexCriteria) {
+  return db.$queryRawUnsafe<{ bucketDate: Date; count: number }[]>(
+    `${INDEXABLE_CLUSTERS_SQL}
+     SELECT "bucketDate", count(*)::int AS count FROM indexable GROUP BY "bucketDate"`,
     ...criteriaParams(criteria)
   );
 }

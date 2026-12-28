@@ -7,13 +7,15 @@ vi.mock("next/cache", () => ({
 
 const findDaySummaries = vi.hoisted(() => vi.fn());
 vi.mock("@server/queries/days", () => ({ findDaySummaries }));
-vi.mock("@server/queries/clusters", () => ({}));
+const countIndexableClustersByDay = vi.hoisted(() => vi.fn());
+vi.mock("@server/queries/clusters", () => ({ countIndexableClustersByDay }));
 
 const { GET } = await import("./route");
 
 beforeEach(() => {
   vi.clearAllMocks();
   findDaySummaries.mockResolvedValue([]);
+  countIndexableClustersByDay.mockResolvedValue([]);
 });
 
 describe("GET /api/days", () => {
@@ -24,8 +26,23 @@ describe("GET /api/days", () => {
     ]);
 
     expect(await (await GET()).json()).toEqual([
-      { date: "2026-08-26", clusterCount: 12, articleCount: 340 },
-      { date: "2026-08-25", clusterCount: 8, articleCount: 210 },
+      { date: "2026-08-26", clusterCount: 12, articleCount: 340, indexableClusterCount: 0 },
+      { date: "2026-08-25", clusterCount: 8, articleCount: 210, indexableClusterCount: 0 },
+    ]);
+  });
+
+  it("날짜별 색인 대상 수를 붙인다 — 집계에 없는 날짜는 0", async () => {
+    findDaySummaries.mockResolvedValue([
+      { bucketDate: new Date("2026-08-26T00:00:00.000Z"), clusterCount: 12, articleCount: 340 },
+      { bucketDate: new Date("2026-08-25T00:00:00.000Z"), clusterCount: 8, articleCount: 210 },
+    ]);
+    countIndexableClustersByDay.mockResolvedValue([
+      { bucketDate: new Date("2026-08-26T00:00:00.000Z"), count: 4 },
+    ]);
+
+    const body = await (await GET()).json();
+    expect(body.map((d: { indexableClusterCount: number }) => d.indexableClusterCount)).toEqual([
+      4, 0,
     ]);
   });
 

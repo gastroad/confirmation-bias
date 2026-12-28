@@ -23,8 +23,9 @@
  *
  * DB 장애 뒤 캐시가 옛 값에 고착됐을 때도 이 값을 올려 키째 갈아 끼운다(v8, 2026-12-28).
  * v9: 태그를 `daily`·`archive`·`day:*`로 나누고 확정 데이터의 만료를 없앴다(2026-12-28).
+ * v10: `DaySummary`에 `indexableClusterCount`(달력의 명암)를 실었다(2026-12-28).
  */
-export const DTO_VERSION = "v9";
+export const DTO_VERSION = "v10";
 
 /**
  * 캐시 태그. 무효화는 `/api/revalidate`(cluster-daily가 호출)와 관리자 차단 액션이 한다.

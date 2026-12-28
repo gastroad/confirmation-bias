@@ -125,15 +125,15 @@ export function toClusterDetail(row: DetailRow): ClusterDetail {
   };
 }
 
-export function toDaySummary(row: {
-  bucketDate: Date;
-  clusterCount: number;
-  articleCount: number;
-}): DaySummary {
+export function toDaySummary(
+  row: { bucketDate: Date; clusterCount: number; articleCount: number },
+  indexableClusterCount = 0
+): DaySummary {
   return {
     date: toDateString(row.bucketDate),
     clusterCount: row.clusterCount,
     articleCount: row.articleCount,
+    indexableClusterCount,
   };
 }
 

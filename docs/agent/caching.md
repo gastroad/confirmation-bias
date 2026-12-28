@@ -32,7 +32,7 @@ DTO(`toClusterSummary` 등)는 이미 ISO 문자열이라 직렬화가 안전하
 이 값을 함께 올린다.
 
 ```ts
-export const DTO_VERSION = "v9";
+export const DTO_VERSION = "v10";
 // ...
 unstable_cache(fn, ["clusters-page", DTO_VERSION], { ... });
 ```
@@ -135,7 +135,7 @@ curl -s https://www.confirmationbias.app/sitemap.xml | grep -A1 '<loc>https://ww
 | -------------------------------- | -------------------------------------------- | --------------------------------------------- |
 | `src/app/clusters/[id]/page.tsx` | 상세 DTO                                     | `archive`                                     |
 | `src/app/_cluster-data.ts`       | 목록 · 집계 DTO                              | 날짜 있으면 `archive`+`day:*`, 없으면 `daily` |
-| `src/app/_day-nav-data.ts`       | 날짜 목록(`/api/days`도 이것) · 그 날짜 건수 | `daily` · `archive`+`day:*`                   |
+| `src/app/_day-nav-data.ts`       | 날짜 목록(`/api/days`도 이것) · 그 날짜 건수 | `daily`+`archive` · `archive`+`day:*`         |
 | `src/app/weekly/_data.ts`        | 주간 리포트                                  | `daily`                                       |
 | `src/app/outlets/_data.ts`       | 언론사 통계 · 프로필                         | `daily`                                       |
 | `src/app/sitemap.ts`             | 사이트맵 항목                                | `daily`                                       |

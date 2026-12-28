@@ -12,6 +12,7 @@ export interface DaySummary {
   date: string;
   clusterCount: number;
   articleCount: number;
+  indexableClusterCount: number;
 }
 
 export interface ClusterSummary {
