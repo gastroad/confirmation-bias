@@ -88,7 +88,8 @@ entities/        — 도메인 모델 + dumb UI ( @x/ = 형제 entity 전용 공
 features/        — 사용자 인터랙션 (상태 가능)
   outlet-filter/ — model.ts(parseOutletParam), ui/, index.ts
   profile-menu/  — ui/(ProfileMenu) — 테마·로그인·관리·탈퇴를 한 드롭다운에
-  date-nav/      — model.ts(parseDateParam·datePath), ui/(DateNav — 날짜를 크게 세우는 지면 머리), index.ts
+  date-nav/      — model.ts(parseDateParam·datePath·달력 격자·명암), ui/(DateNav — 날짜를 크게 세우는 지면 머리,
+                   DatePicker — 그 날짜를 누르면 여는 달력), index.ts
   auth-form/     — model.ts(AuthFormState), ui/(AuthForm), index.ts
 widgets/         — 페이지 조각 (여러 entity 조합)
   cluster-feed/
@@ -197,6 +198,26 @@ transform-origin = midpoint             ← 진입 애니메이션이 자라는 
 (`workTiltExample` — 숫자를 손으로 적지 않고 같은 함수로 계산한다)를 그린다. `model.test.ts`의
 "편중 수치 정의"가 예시 결과를 현재 버전 번호와 함께 못박아, 이력 없이 계산만 바뀌면 깨진다.
 v1 시절 /about은 "진보 매체 비율 − 보수 매체 비율"이라고 적었고 코드는 기사 수를 세고 있었다.
+
+## 날짜 달력 — 명암 3단계 (2026-12-28)
+
+날짜 머리(`2026.12.27`)를 누르면 `features/date-nav`의 `DatePicker`가 달력을 연다. 칸의 명암이
+"그날 읽을 것이 있는가"를 말한다(`dayTone`).
+
+| 단계         | 조건                                    | 칸                           |
+| ------------ | --------------------------------------- | ---------------------------- |
+| `comparable` | 색인 기준을 넘긴 이슈가 1개 이상        | 지면색 채움 + 잉크. 링크     |
+| `thin`       | 클러스터는 있지만 색인 대상이 0개       | 흐린 잉크. 링크              |
+| `empty`      | 클러스터가 없다(장애로 빈 날·데이터 밖) | 더 흐리게. **링크가 아니다** |
+
+- **"비교 가능"을 따로 정의하지 않는다** — 색인 기준을 그대로 쓴다. 달력이 선명하게 칠한 날과
+  색인·광고가 붙는 날(`indexableClusterCount > 0`)이 갈리지 않게 하려는 것이다. 날짜별 수는
+  `countIndexableClustersByDay`가 세고, 사이트맵의 `findIndexableClusterRefs`와 **같은 SQL
+  조각**(`INDEXABLE_CLUSTERS_SQL`)을 쓴다. 기준을 바꾸면 둘이 함께 바뀐다.
+- 날짜 목록은 **열 때 받는다**(`/api/days`, react-query). 수백 일치를 모든 페이지의 초기 HTML에
+  싣지 않는다. 트리거에 포인터·포커스가 닿으면 미리 받아 둔다.
+- 날짜 목록 캐시는 `daily`에 더해 `archive` 태그도 단다 — 색인 대상 수는 저작권 차단·백필로도
+  바뀌기 때문이다.
 
 ## 버튼 — 생김새는 `shared/ui/Button` 하나에서 나온다
 

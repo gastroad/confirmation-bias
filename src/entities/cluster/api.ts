@@ -19,6 +19,7 @@ export const clusterQueryKeys = {
     ["clusters", outletIds.join(","), date ?? ""] as const,
   stats: (outletIds: string[], date?: string) =>
     ["cluster-stats", outletIds.join(","), date ?? ""] as const,
+  days: () => ["days"] as const,
 };
 
 interface FetchClustersParams {

@@ -46,6 +46,52 @@ test.describe("홈 페이지", () => {
     await expect(nav).toContainText(/[일월화수목금토]/);
   });
 
+  test("날짜 머리를 누르면 달력이 열리고, 명암이 /api/days와 같다", async ({ page, request }) => {
+    const days = await getDays(request);
+    const latest = days[0];
+    const month = latest.date.slice(0, 7);
+    await page.goto("/");
+
+    await page.getByRole("button", { name: /달력에서 날짜 고르기/ }).click();
+    const dialog = page.getByRole("dialog", { name: "날짜 고르기" });
+    await expect(dialog).toBeVisible();
+    // 지금 보고 있는 날짜에 포커스가 간다
+    await expect(dialog.locator('[aria-current="date"]')).toBeFocused();
+
+    // 그달의 날짜마다 칸의 성격이 집계와 맞는다: 클러스터가 있으면 링크, 없으면 링크가 아니다
+    for (const d of days.filter((x) => x.date.startsWith(month))) {
+      const link = dialog.locator(`a[href="/d/${d.date}"]`);
+      await expect(link).toHaveCount(d.clusterCount > 0 ? 1 : 0);
+      if (d.clusterCount > 0) {
+        await expect(link).toHaveAttribute(
+          "aria-label",
+          d.indexableClusterCount > 0 ? /비교 가능한 이슈 있음/ : /비교 가능한 이슈 없음/
+        );
+      }
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+
+  test("달력에서 날짜를 누르면 그날 목록으로 간다", async ({ page, request }) => {
+    const days = await getDays(request);
+    const month = days[0].date.slice(0, 7);
+    const target = days.find((d) => d.date !== days[0].date && d.date.startsWith(month));
+    test.skip(!target, "최신 날짜와 같은 달에 다른 날짜가 없다");
+    await page.goto("/");
+
+    await page.getByRole("button", { name: /달력에서 날짜 고르기/ }).click();
+    await page
+      .getByRole("dialog", { name: "날짜 고르기" })
+      .locator(`a[href="/d/${target!.date}"]`)
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/d/${target!.date}$`));
+    await expect(page.getByRole("navigation", { name: "날짜 이동" })).toContainText(
+      target!.date.replace(/-/g, ".")
+    );
+  });
+
   test("하루 스펙트럼이 서버 집계와 같은 수를 말한다", async ({ page, request }) => {
     const latest = await getLatestDay(request);
     const stats = await getStats(request, latest.date);

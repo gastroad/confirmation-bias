@@ -603,7 +603,14 @@ describe("toDaySummary", () => {
       date: "2026-08-26",
       clusterCount: 12,
       articleCount: 340,
+      indexableClusterCount: 0,
     });
+  });
+
+  it("색인 대상 수를 함께 싣는다 — 달력의 명암", () => {
+    const dto = toDaySummary({ bucketDate: BUCKET, clusterCount: 12, articleCount: 340 }, 5);
+    expect(dto.indexableClusterCount).toBe(5);
+    expect(JSON.parse(JSON.stringify(dto))).toEqual(dto);
   });
 });
 

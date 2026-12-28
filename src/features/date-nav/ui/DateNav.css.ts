@@ -16,13 +16,6 @@ export const center = style({
   gap: 6,
 });
 
-export const dateLine = style({
-  display: "flex",
-  alignItems: "baseline",
-  gap: 12,
-  flexWrap: "wrap",
-});
-
 // 이 서비스의 단위는 하루다. 날짜가 곧 페이지의 이름이므로 가장 크게 세운다.
 export const date = style({
   fontFamily: vars.font.mono,

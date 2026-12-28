@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { parseDateParam, datePath } from "./model";
+import {
+  parseDateParam,
+  datePath,
+  dayTone,
+  shiftMonth,
+  monthOf,
+  formatMonthLabel,
+  buildCalendarMonth,
+} from "./model";
 import { DATE_PARAM } from "@/shared/config/search-params";
 
 describe("parseDateParam", () => {
@@ -67,5 +75,61 @@ describe("datePath", () => {
 describe("DATE_PARAM", () => {
   it("API 라우트와 클라이언트가 같은 키를 쓴다", () => {
     expect(DATE_PARAM).toBe("date");
+  });
+});
+
+describe("dayTone", () => {
+  it("비교 가능한 이슈가 있으면 comparable", () => {
+    expect(dayTone({ clusterCount: 30, indexableClusterCount: 1 })).toBe("comparable");
+  });
+
+  it("클러스터는 있지만 비교 가능한 이슈가 없으면 thin", () => {
+    expect(dayTone({ clusterCount: 30, indexableClusterCount: 0 })).toBe("thin");
+  });
+
+  it("클러스터가 없거나 데이터가 없는 날은 empty", () => {
+    expect(dayTone({ clusterCount: 0, indexableClusterCount: 0 })).toBe("empty");
+    expect(dayTone(undefined)).toBe("empty");
+  });
+});
+
+describe("shiftMonth / monthOf / formatMonthLabel", () => {
+  it("해를 넘긴다", () => {
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2027-01", -1)).toBe("2026-12");
+  });
+
+  it("날짜에서 달을, 달에서 라벨을 만든다", () => {
+    expect(monthOf("2026-12-27")).toBe("2026-12");
+    expect(formatMonthLabel("2026-03")).toBe("2026년 3월");
+  });
+});
+
+describe("buildCalendarMonth", () => {
+  it("일요일로 시작하고, 그달이 아닌 칸은 null로 채워 주를 맞춘다", () => {
+    // 2026-12-01은 화요일
+    const weeks = buildCalendarMonth("2026-12", []);
+    expect(weeks[0].slice(0, 3)).toEqual([
+      null,
+      null,
+      { date: "2026-12-01", day: 1, tone: "empty" },
+    ]);
+    expect(weeks.every((w) => w.length === 7)).toBe(true);
+    expect(weeks.flat().filter(Boolean)).toHaveLength(31);
+  });
+
+  it("윤년 2월도 날짜 수가 맞다", () => {
+    expect(buildCalendarMonth("2028-02", []).flat().filter(Boolean)).toHaveLength(29);
+  });
+
+  it("날짜 요약으로 칸마다 명암을 정한다", () => {
+    const cells = buildCalendarMonth("2026-12", [
+      { date: "2026-12-27", clusterCount: 300, indexableClusterCount: 40 },
+      { date: "2026-12-26", clusterCount: 12, indexableClusterCount: 0 },
+    ]).flat();
+    const tone = (d: string) => cells.find((c) => c?.date === d)?.tone;
+    expect(tone("2026-12-27")).toBe("comparable");
+    expect(tone("2026-12-26")).toBe("thin");
+    expect(tone("2026-12-25")).toBe("empty");
   });
 });

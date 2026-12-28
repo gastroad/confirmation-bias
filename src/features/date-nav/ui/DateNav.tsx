@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/ui";
 import { formatBucketDateNumeric, bucketDateWeekday } from "@/shared/lib/bucket-date";
 import { datePath } from "../model";
+import { DatePicker } from "./DatePicker";
 import * as styles from "./DateNav.css";
 
 interface DateNavProps {
@@ -50,10 +51,10 @@ export function DateNav({
   return (
     <nav className={styles.root} aria-label="날짜 이동">
       <div className={styles.center}>
-        <div className={styles.dateLine}>
-          <h2 className={styles.date}>{formatBucketDateNumeric(date)}</h2>
+        <DatePicker date={date} outletIds={outletIds}>
+          <span className={styles.date}>{formatBucketDateNumeric(date)}</span>
           <span className={styles.weekday}>{bucketDateWeekday(date)}</span>
-        </div>
+        </DatePicker>
         {clusterCount > 0 ? (
           <p className={styles.meta}>
             {clusterCount.toLocaleString()}개 이슈 · {articleCount.toLocaleString()}건
