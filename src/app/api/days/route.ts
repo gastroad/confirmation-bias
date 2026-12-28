@@ -1,18 +1,7 @@
-import { unstable_cache } from "next/cache";
-import { findDaySummaries } from "@server/queries/days";
-import { CACHE_TTL, DTO_VERSION } from "@server/cache";
-import { toDaySummary } from "@/entities/cluster";
+import { getDaySummaries } from "../../_day-nav-data";
 
-// 날짜 축은 하루 1회만 늘어난다. 내비게이션이 매 요청 DB를 칠 이유가 없다.
-const getDays = unstable_cache(
-  async () => (await findDaySummaries()).map(toDaySummary),
-  ["days", DTO_VERSION],
-  {
-    revalidate: CACHE_TTL.days,
-    tags: ["days"],
-  }
-);
-
+// 날짜 축은 새 날짜가 생길 때만 바뀐다(`daily` 태그 — cluster-daily가 비운다).
+// 날짜 내비게이션과 같은 캐시 항목을 쓴다 → src/app/_day-nav-data.ts
 export async function GET() {
-  return Response.json(await getDays());
+  return Response.json(await getDaySummaries());
 }

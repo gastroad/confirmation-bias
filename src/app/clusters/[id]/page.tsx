@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { findClusterDetailRow } from "@server/queries/clusters";
-import { CACHE_TTL, DTO_VERSION } from "@server/cache";
+import { CACHE_TAGS, CACHE_TTL, DTO_VERSION } from "@server/cache";
 import { toClusterDetail, isIndexableCluster, shouldRemoveCluster } from "@/entities/cluster";
 import type { ClusterDetail } from "@/entities/cluster";
 import { ClusterDetailView } from "@/widgets/cluster-detail";
@@ -16,7 +16,8 @@ import { getUser } from "../../_session";
 import { AppShell } from "../../_shell";
 
 // 두 겹으로 캐시한다.
-//  - unstable_cache: 요청 **간** 캐시. 한번 만들어진 날짜의 클러스터는 굳으므로 길게 잡는다.
+//  - unstable_cache: 요청 **간** 캐시. 한번 만들어진 클러스터는 굳으므로 **만료하지 않는다**
+//    (`archive` — 저작권 차단·백필 때만 비운다). 댓글은 여기 없다(클라이언트가 따로 받는다).
 //    **DTO로 바꾼 뒤에 캐시한다** — Prisma row를 캐시하면 JSON 직렬화로 Date가 문자열이 되어
 //    도메인 매핑이 깨진다.
 //  - React cache: 요청 **안** 중복 제거. generateMetadata와 페이지 렌더가 같은 값을 쓴다.
@@ -26,7 +27,7 @@ const getClusterDetail = unstable_cache(
     return row ? toClusterDetail(row) : null;
   },
   ["cluster-detail", DTO_VERSION],
-  { revalidate: CACHE_TTL.clusterDetail, tags: ["clusters"] }
+  { revalidate: CACHE_TTL.archive, tags: [CACHE_TAGS.archive] }
 );
 
 const getCluster = cache(getClusterDetail);

@@ -1,3 +1,4 @@
+import { revalidateAfterBackfill } from "../server/site-cache";
 import { db } from "../server/db";
 import { decodeEmbedding, normalizeInPlace } from "../server/clustering/vector";
 import { isPhotoCaption, representativeIndex } from "../server/clustering/representative";
@@ -100,6 +101,7 @@ async function main() {
   console.log(
     `\n${dryRun ? "⚠️  DRY RUN — " : "✅ "}${written.toLocaleString()}개 제목을 ${dryRun ? "바꿀 예정입니다(쓰지 않음)" : "바꿨습니다"}. 기사 전부가 캡션이라 그대로 둔 것 ${unchanged.toLocaleString()}개.`
   );
+  if (!dryRun) await revalidateAfterBackfill();
   if (noEmbedding > 0) {
     console.log(
       `⚠️  임베딩이 비어 있어 건너뛴 클러스터 ${noEmbedding.toLocaleString()}개 — 임베딩 보존 기간이 지난 날짜다.`

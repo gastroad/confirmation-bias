@@ -50,3 +50,20 @@ export function shiftBucketDate(value: string, days: number): string {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * 데이터가 있는 날짜들("YYYY-MM-DD", 순서 무관) 중 `value`의 바로 앞(과거)·뒤(미래) 날짜.
+ * `value` 자체가 목록에 없어도 가장 가까운 앞뒤를 찾는다. 문자열 비교가 곧 날짜 비교다.
+ */
+export function adjacentBucketDates(
+  dates: string[],
+  value: string
+): { prev: string | null; next: string | null } {
+  let prev: string | null = null;
+  let next: string | null = null;
+  for (const d of dates) {
+    if (d < value && (prev === null || d > prev)) prev = d;
+    if (d > value && (next === null || d < next)) next = d;
+  }
+  return { prev, next };
+}

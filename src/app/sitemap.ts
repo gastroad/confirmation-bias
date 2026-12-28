@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { findIndexableClusterRefs } from "@server/queries/clusters";
 import { findDaySummaries } from "@server/queries/days";
 import { findOutletStats } from "@server/queries/outlets";
-import { CACHE_TTL, DTO_VERSION } from "@server/cache";
+import { CACHE_TAGS, CACHE_TTL, DTO_VERSION } from "@server/cache";
 import { INDEX_CRITERIA } from "@/entities/cluster";
 import { SITE_URL, absoluteUrl } from "@/shared/config/site";
 
@@ -21,10 +21,9 @@ import { SITE_URL, absoluteUrl } from "@/shared/config/site";
  * 홈 엔트리의 `lastModified`가 `new Date()`라 **렌더 시각이 그대로 박힌다** — 라이브
  * sitemap이 언제 만들어진 것인지 그 값으로 확인할 수 있다(진단 방법은 caching.md).
  *
- * 시간 기반 `revalidate`에 기대지 않는 이유: 파이프라인이 GitHub Actions에서 **DB에 직접
- * 쓰므로** 배포된 앱은 데이터가 바뀐 것을 통보받지 못한다(`revalidateTag` 호출부가 없다 →
- * caching.md). 그래서 **라우트는 매 요청 돌리고**, DB 비용은 아래 `unstable_cache`(6h)가
- * 막는다 — 크롤러가 몰려도 조회는 6시간에 한 번이다.
+ * 라우트는 매 요청 돌리고(정적 프리렌더는 빌드 시각에 멈췄다), DB 비용은 아래 `unstable_cache`가
+ * 막는다. 새 날짜가 생기면 cluster-daily가 `daily` 태그를 비운다(→ /api/revalidate). 24시간
+ * 만료는 그 통보가 실패했을 때의 안전망이다 → caching.md
  * → docs/agent/adsense-compliance.md의 P0-7
  */
 export const dynamic = "force-dynamic";
@@ -60,7 +59,7 @@ const getEntries = unstable_cache(
     };
   },
   ["sitemap-entries", DTO_VERSION],
-  { revalidate: CACHE_TTL.sitemap, tags: ["clusters", "days"] }
+  { revalidate: CACHE_TTL.daily, tags: [CACHE_TAGS.daily] }
 );
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

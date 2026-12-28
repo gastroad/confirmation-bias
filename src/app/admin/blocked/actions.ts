@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { getSessionUser, isAdmin } from "@server/auth";
 import { blockUrl, unblockUrl } from "@server/queries/blocked-urls";
+import { CACHE_TAGS } from "@server/cache";
 
 export interface BlockActionState {
   error: string | null;
@@ -37,6 +38,12 @@ export async function blockUrlAction(
 
   const result = await blockUrl({ url, reason, blockedBy: user.id });
   revalidatePath("/admin/blocked");
+  if (result.removedArticles > 0) {
+    // 지운 기사가 상세·날짜 목록·집계에서 빠져야 한다. 확정 캐시는 만료가 없어 비우지 않으면
+    // 영영 남는다. 어느 클러스터인지 따지지 않고 통째로 비운다 — 드문 일이라 그 뒤 DB 재조회를 감수한다.
+    updateTag(CACHE_TAGS.archive);
+    updateTag(CACHE_TAGS.daily);
+  }
 
   return {
     error: null,

@@ -1,3 +1,4 @@
+import { revalidateAfterBackfill } from "../server/site-cache";
 import { db } from "../server/db";
 import { isPhotoCaption } from "../server/clustering/representative";
 
@@ -52,6 +53,7 @@ async function main() {
     await db.cluster.updateMany({ where: { id: { in: toFalse } }, data: { photoOnly: false } });
   }
   console.log(`\n${dryRun ? "⚠️  DRY RUN — 쓰지 않았습니다" : "✅ 반영했습니다"}.`);
+  if (!dryRun) await revalidateAfterBackfill();
 }
 
 main()

@@ -1,3 +1,4 @@
+import { revalidateAfterBackfill } from "../server/site-cache";
 import { db } from "../server/db";
 import { buildClusterSummary } from "../server/clustering/summary";
 
@@ -83,6 +84,7 @@ async function main() {
   console.log(
     `\n${dryRun ? "⚠️  DRY RUN — " : "✅ "}${written.toLocaleString()}개 클러스터에 요약을 ${dryRun ? "만들었습니다(쓰지 않음)" : "썼습니다"}.`
   );
+  if (!dryRun) await revalidateAfterBackfill();
 }
 
 main()

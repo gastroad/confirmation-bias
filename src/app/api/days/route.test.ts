@@ -7,6 +7,7 @@ vi.mock("next/cache", () => ({
 
 const findDaySummaries = vi.hoisted(() => vi.fn());
 vi.mock("@server/queries/days", () => ({ findDaySummaries }));
+vi.mock("@server/queries/clusters", () => ({}));
 
 const { GET } = await import("./route");
 

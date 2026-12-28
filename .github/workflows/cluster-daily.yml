@@ -40,6 +40,7 @@ jobs:
       # → server/clustering/catch-up.ts
       # 입력을 env로 받아 셸에 넘긴다. 템플릿을 run에 직접 펼치면 스크립트 인젝션 경로가 된다.
       - name: Cluster
+        id: cluster
         env:
           TARGET_DATE: ${{ inputs.date }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -59,3 +60,14 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run prune:embeddings -- --apply --max-rows=5000
+
+      # 사이트 캐시를 비우고 다시 채운다. 확정 데이터(상세·날짜별 목록)는 만료가 없고 날짜 축은
+      # 하루 캐시라, 통보가 없으면 새 날짜가 보이지 않는다. 채우기까지 여기서 하는 이유는 클러스터링
+      # 때문에 DB가 어차피 깨어 있는 시간이라서다. prune이 실패해도 돈다 — 둘은 서로 무관하다.
+      # → docs/agent/caching.md의 "바뀔 때만 비운다"
+      - name: Refresh site cache
+        if: ${{ !cancelled() && steps.cluster.outcome == 'success' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+        run: npm run cache:refresh

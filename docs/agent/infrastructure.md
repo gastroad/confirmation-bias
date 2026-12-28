@@ -39,6 +39,9 @@ Next.js는 자동으로 `.env` 로드.
 - `DATABASE_URL` — DB 런타임 연결
 - `NEON_AUTH_BASE_URL` · `NEON_AUTH_COOKIE_SECRET` — 인증 (2026-08-24 추가)
 - `GITHUB_DISPATCH_TOKEN` — `/admin`의 수동 트리거 (없으면 그 버튼만 실패, 사이트는 정상)
+- `REVALIDATE_SECRET` — `/api/revalidate`의 토큰(2026-12-28 추가). **GitHub Secret에도 같은 값**이
+  있어야 cluster-daily가 캐시를 비운다. 없으면 그 라우트가 503이고 새 날짜가 최대 24시간 늦게
+  보인다(사이트는 정상) → [caching.md](./caching.md)의 "바뀔 때만 비운다"
 - **`OPENAI_API_KEY`는 불필요.** `server/clustering/*`에서만 쓰이고 이는 파이프라인(GitHub
   Actions)만 import한다.
 - **`DIRECT_URL`도 불필요.** 마이그레이션은 로컬에서만 수행.
@@ -68,10 +71,10 @@ Next.js는 자동으로 `.env` 로드.
 
 ## 자동 파이프라인 (가동 중)
 
-| 워크플로우          | 주기                       | 하는 일                                    |
-| ------------------- | -------------------------- | ------------------------------------------ |
-| `collect.yml`       | 3시간마다 (`17 */3 * * *`) | RSS → `Article` 직접 적재. OpenAI 미사용   |
-| `cluster-daily.yml` | KST 05:00 (`0 20 * * *`)   | 전날 KST 하루를 통째로 재클러스터링 (멱등) |
+| 워크플로우          | 주기                       | 하는 일                                                   |
+| ------------------- | -------------------------- | --------------------------------------------------------- |
+| `collect.yml`       | 3시간마다 (`17 */3 * * *`) | RSS → `Article` 직접 적재. OpenAI 미사용                  |
+| `cluster-daily.yml` | KST 05:00 (`0 20 * * *`)   | 클러스터가 빠진 날짜 클러스터링 → 사이트 캐시 비우고 채움 |
 
 - 2026-08-24에 하나였던 `pipeline.yml`을 둘로 쪼갰다. RSS는 항목이 빠르게 밀려 나가 자주
   긁어야 하지만 클러스터링은 하루가 닫힌 뒤 한 번이면 된다.
@@ -249,7 +252,7 @@ Next.js Metadata API 기반. 단일 출처는 `src/shared/config/site.ts`(SITE_U
 | 날짜별 페이지       | `src/app/d/[date]/page.tsx`                   | `/d/YYYY-MM-DD`. 색인 기준을 넘긴 이슈가 0개인 날짜는 `robots: noindex`                                         |
 | 첫 화면 SSR         | `src/app/_feed-seed.ts`                       | 홈·날짜 페이지의 목록 첫 페이지를 서버에서 그린다. 본문 132자 → 1,342자 (2026-10-22)                            |
 | robots.txt          | `src/app/robots.ts`                           | `/api/` 차단, sitemap 링크                                                                                      |
-| sitemap.xml         | `src/app/sitemap.ts`                          | 홈 + **색인 기준을 넘긴** 날짜·클러스터만. `revalidate=21600`(6h)로 크롤당 DB 조회 억제                         |
+| sitemap.xml         | `src/app/sitemap.ts`                          | 홈 + **색인 기준을 넘긴** 날짜·클러스터만. `daily` 태그 캐시로 크롤당 DB 조회 억제(새 날짜가 생길 때 비운다)    |
 | 색인 기준           | `src/entities/cluster/model.ts`               | 기사 3건 이상 & 성향 진영 2개 이상. 미달은 `noindex, follow` → [adsense-compliance.md](./adsense-compliance.md) |
 | OG 이미지           | `src/app/opengraph-image.tsx`                 | `next/og` 동적 생성. 한글 폰트는 Google Fonts에서 TTF 로드, 실패 시 영문 폴백                                   |
 | 크롤러 메타데이터   | `next.config.ts`의 `htmlLimitedBots`          | JS 미실행 봇에 메타데이터를 head로 blocking 전송. 기본 목록 + 카카오톡·다음                                     |
@@ -268,7 +271,7 @@ Next.js Metadata API 기반. 단일 출처는 `src/shared/config/site.ts`(SITE_U
   - Lighthouse를 DevTools 패널에서 돌리면 UA에 `Chrome-Lighthouse`가 없어 스트리밍 경로를 타고
     `meta-description` 감사가 실패한다. **측정 아티팩트이며 CLI(`npx lighthouse`)로는 통과한다.**
 - **egress 주의:** 상세 페이지는 `generateMetadata`와 렌더가 `cache(findClusterDetailRow)`로
-  요청당 1회만 DB를 조회한다. sitemap은 `revalidate`로 조회 빈도를 6시간에 묶는다.
+  요청당 1회만 DB를 조회한다. 데이터 캐시는 바뀔 때만 비우므로 크롤러가 다시 와도 DB를 치지 않는다 → [caching.md](./caching.md).
 - **날짜 페이지가 클러스터 상세보다 상위 허브다.** sitemap에서 최신 날짜에 우선순위 0.9를 주고
   클러스터는 0.5로 낮췄다. 클러스터 id는 재클러스터링 때마다 바뀌지만 날짜 URL은 안정적이다.
 - 사이트맵 URL 수가 5만을 넘기면 `generateSitemaps`로 분할 필요(현재 약 1만 개, 여유).

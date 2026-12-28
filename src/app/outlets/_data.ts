@@ -5,7 +5,7 @@ import {
   findOutletDailyCounts,
   findOutletRecentClusters,
 } from "@server/queries/outlets";
-import { CACHE_TTL, DTO_VERSION } from "@server/cache";
+import { CACHE_TAGS, CACHE_TTL, DTO_VERSION } from "@server/cache";
 import { toOutletStats, toOutletProfile } from "@/entities/outlet";
 import type { OutletStats, OutletProfile } from "@/entities/outlet";
 import { INDEX_CRITERIA } from "@/entities/cluster";
@@ -23,7 +23,7 @@ export const TREND_DAYS = 30;
 export const getOutletStats = unstable_cache(
   async (): Promise<OutletStats[]> => (await findOutletStats()).map(toOutletStats),
   ["outlet-stats", DTO_VERSION],
-  { revalidate: CACHE_TTL.outlets, tags: ["clusters", "days"] }
+  { revalidate: CACHE_TTL.daily, tags: [CACHE_TAGS.daily] }
 );
 
 export const getOutletProfile = unstable_cache(
@@ -43,5 +43,5 @@ export const getOutletProfile = unstable_cache(
     return toOutletProfile({ stats, overlaps, daily, recentClusters });
   },
   ["outlet-profile", DTO_VERSION],
-  { revalidate: CACHE_TTL.outlets, tags: ["clusters", "days"] }
+  { revalidate: CACHE_TTL.daily, tags: [CACHE_TAGS.daily] }
 );

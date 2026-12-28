@@ -44,20 +44,3 @@ export async function findLatestBucketDate(): Promise<Date | null> {
   });
   return row?.bucketDate ?? null;
 }
-
-/** 해당 날짜의 앞뒤 날짜. 없으면 null(내비게이션에서 비활성). */
-export async function findAdjacentBucketDates(bucketDate: Date) {
-  const [prev, next] = await Promise.all([
-    db.cluster.findFirst({
-      where: { bucketDate: { lt: bucketDate } },
-      orderBy: { bucketDate: "desc" },
-      select: { bucketDate: true },
-    }),
-    db.cluster.findFirst({
-      where: { bucketDate: { gt: bucketDate } },
-      orderBy: { bucketDate: "asc" },
-      select: { bucketDate: true },
-    }),
-  ]);
-  return { prev: prev?.bucketDate ?? null, next: next?.bucketDate ?? null };
-}
